@@ -14,6 +14,7 @@ const RULES: [RegExp, string][] = [
 ];
 
 export function guessCategory(description: string, amount: number): string {
+  if (amount > 0 && /zelle|venmo|cash ?app|paypal/i.test(description)) return 'Reimbursement';
   for (const [re, cat] of RULES) {
     if (re.test(description)) return cat;
   }

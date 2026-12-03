@@ -232,3 +232,13 @@ test('setPouch corrects the pouch to the typed number', () => {
   assert.equal(L.pouch(r.data), 50);
   assert.equal(L.setPouch(d, NaN, '2026-01-02').ok, false);
 });
+
+test('reimbursements are left out of the spending split', () => {
+  const txns = [
+    { id: 1, date: '2026-12-01', description: 'dinner', amount: -60, category: 'Dining' },
+    { id: 2, date: '2026-12-02', description: 'Venmo from Sam', amount: 30, category: 'Reimbursement' },
+  ];
+  const r = L.distribution(txns, '2026-12');
+  assert.equal(r.total, 60);
+  assert.equal(r.slices.length, 1);
+});

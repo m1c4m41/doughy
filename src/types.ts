@@ -93,7 +93,7 @@ export type AppData = {
   slots: (string | null)[]; // decoration id per spot in the city
 };
 
-export const SPECIAL_CATEGORIES = ['Bills', 'Income', 'Other'] as const;
+export const SPECIAL_CATEGORIES = ['Bills', 'Income', 'Reimbursement', 'Other'] as const;
 
 export const STARTER_ENVELOPES: { name: string; emoji: string; color: string }[] = [
   { name: 'Groceries', emoji: '🥬', color: '#BDE8CF' },

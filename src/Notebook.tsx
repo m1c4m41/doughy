@@ -7,7 +7,7 @@ import { distribution, fmtMoney, monthOf, shiftMonth, todayStr } from './logic';
 import { C } from './theme';
 import { SPECIAL_CATEGORIES } from './types';
 
-const SPECIAL_COLOR: Record<string, string> = { Bills: C.skyDeep, Income: C.mintDeep, Other: '#C9CBE0' };
+const SPECIAL_COLOR: Record<string, string> = { Bills: C.skyDeep, Income: C.mintDeep, Reimbursement: '#8FD3D9', Other: '#C9CBE0' };
 const FALLBACK = ['#FFB3C6', '#BDE8CF', '#FFD3B5', '#D5CBF5', '#B9D6F2', '#FFEFA8', '#C6EEF2', '#F6C6E3'];
 const monthLabel = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
