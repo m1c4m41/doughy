@@ -1,5 +1,6 @@
 import { ScrollView, Text, View } from 'react-native';
 import Svg, { G } from 'react-native-svg';
+import { FRIENDS, FriendIcon } from './friends';
 import { DECOR, DecorIcon, Otter, Pearl, SCENE_H, SCENE_W, SLOT_POS, SceneBackdrop, Shell, Whale, decorById } from './art';
 
 // Dev-only page (add ?art to the address) for eyeballing the artwork.
@@ -14,6 +15,14 @@ export default function Gallery() {
         <Whale size={300} />
         <Shell size={44} />
         <Pearl size={36} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+        {FRIENDS.map((f) => (
+          <View key={f.id} style={{ alignItems: 'center', backgroundColor: '#CFE6F5', borderRadius: 16, padding: 8 }}>
+            <FriendIcon id={f.id} width={f.w > 100 ? 150 : 90} />
+            <Text style={{ fontSize: 11 }}>{f.name}</Text>
+          </View>
+        ))}
       </View>
       <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
         {DECOR.map((d) => (

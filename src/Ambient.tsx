@@ -4,6 +4,8 @@ import React, { createElement, ReactNode, useEffect } from 'react';
 import { Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { FishArt, JellyArt, TurtleArt, Whale } from './art';
+import { useData } from './db';
+import { FRIENDS } from './friends';
 
 const CSS = `
 @keyframes dg-r { from { transform: translateX(-24%); } to { transform: translateX(124%); } }
@@ -76,6 +78,7 @@ const FISH: { body: string; fin: string; belly: string }[] = [
 
 export function Ambient() {
   useStyles();
+  const data = useData();
   if (Platform.OS !== 'web') return null;
   const fish = (i: number, w: number) => (
     <Svg width={w} height={(w * 40) / 64} viewBox="0 0 64 40">
@@ -106,6 +109,19 @@ export function Ambient() {
           <TurtleArt />
         </Svg>
       </Swimmer>
+      {/* friends the otter bought */}
+      {FRIENDS.filter((f) => data.ownedDecor.includes(f.id)).map((f, i) => {
+        let h = 0;
+        for (const ch of f.id) h = (h * 31 + ch.charCodeAt(0)) % 997;
+        const top = 12 + (h % 55);
+        return (
+          <Swimmer key={f.id} top={`${top}%`} dir={i % 2 === 0 ? 'r' : 'l'} dur={22 + (h % 24)} delay={(h % 20) + i * 3} size={f.size}>
+            <Svg width={f.size} height={(f.size * f.h) / f.w} viewBox={`0 0 ${f.w} ${f.h}`}>
+              <f.Art />
+            </Svg>
+          </Swimmer>
+        );
+      })}
       {/* jellies drifting up and down */}
       {box({ left: '14%', top: '36%', animation: 'dg-float 5s ease-in-out infinite alternate' },
         <Svg width={46} height={64} viewBox="0 0 50 70"><JellyArt /></Svg>)}

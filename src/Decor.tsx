@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { DECOR, DecorIcon, decorById, Pearl } from './art';
+import { FRIENDS, FriendIcon } from './friends';
 import { buyDecorItem, placeDecorItem, useData } from './db';
-import { Btn, Card, ErrorText, Sheet, T } from './kit';
+import { Btn, Card, ErrorText, Segmented, Sheet, T } from './kit';
 import { pearlsAvailable } from './logic';
 import { C } from './theme';
 import { HIGH_SLOTS, FLOATING_DECOR, slotAccepts } from './types';
@@ -14,6 +15,7 @@ const spotName = (i: number) => (HIGH_SLOTS.includes(i) ? `open water ${i - 5}` 
 export default function DecorSheet({ visible, slot, onClose }: { visible: boolean; slot: number | null; onClose: () => void }) {
   const data = useData();
   const [err, setErr] = useState('');
+  const [tab, setTab] = useState<'decor' | 'friends'>('decor');
   const pearls = pearlsAvailable(data);
   const here = slot !== null ? data.slots[slot] : null;
 
@@ -35,11 +37,38 @@ export default function DecorSheet({ visible, slot, onClose }: { visible: boolea
         <T v="h2">{pearls} pearls to spend</T>
       </View>
       <T v="small">Save shells into a goal to earn pearls: 1 pearl for every 5 shells, plus 10 bonus pearls when you finish a goal, and 5 while you spend under 30% of a month's income.</T>
+      {slot === null ? (
+        <Segmented options={[{ value: 'decor', label: 'Decorations' }, { value: 'friends', label: 'Sea friends' }]} value={tab} onChange={setTab} />
+      ) : null}
       <ErrorText>{err}</ErrorText>
+      {slot === null && tab === 'friends' ? (
+        <View style={{ gap: 10 }}>
+          <T v="small">Friends swim around your city for good. They don't need a spot.</T>
+          {FRIENDS.map((f) => {
+            const owned = data.ownedDecor.includes(f.id);
+            return (
+              <Card key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
+                <View style={{ backgroundColor: '#CFE6F5', borderRadius: 16, width: 84, height: 64, alignItems: 'center', justifyContent: 'center' }}>
+                  <FriendIcon id={f.id} width={f.id === 'f-seahorse' || f.id === 'f-octopus' ? 40 : 70} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T v="h2">{f.name}</T>
+                  <T v="tiny">{owned ? 'Swimming in your city' : 'Joins the city'}</T>
+                </View>
+                {owned ? (
+                  <T v="small" style={{ color: C.mintDeep, fontWeight: '800' }}>Owned</T>
+                ) : (
+                  <Btn small label={`${f.cost} pearls`} disabled={pearls < f.cost} onPress={() => buy(f.id, f.cost)} />
+                )}
+              </Card>
+            );
+          })}
+        </View>
+      ) : null}
       {slot !== null && here ? (
         <Btn label={`Remove ${decorById(here)?.name ?? 'it'} from this spot`} tone="soft" onPress={() => placeDecorItem(slot, null)} />
       ) : null}
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 10, display: slot === null && tab === 'friends' ? 'none' : 'flex' }}>
         {list.map((d) => {
           const owned = data.ownedDecor.includes(d.id);
           const placedAt = data.slots.indexOf(d.id);

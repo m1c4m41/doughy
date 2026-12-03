@@ -72,7 +72,9 @@ export const SLOT_COUNT = 8;
 export const HIGH_SLOTS = [6, 7];
 /** Decorations that hang in the water instead of standing on the sand. */
 export const FLOATING_DECOR = ['jelly', 'fish'];
-export const slotAccepts = (slot: number, decorId: string) => HIGH_SLOTS.includes(slot) === FLOATING_DECOR.includes(decorId);
+/** Sea friends (ids start with f-) swim around the whole city; they don't sit in a spot. */
+export const isFriend = (id: string) => id.startsWith('f-');
+export const slotAccepts = (slot: number, decorId: string) => !isFriend(decorId) && HIGH_SLOTS.includes(slot) === FLOATING_DECOR.includes(decorId);
 
 export type AppData = {
   version: 2;

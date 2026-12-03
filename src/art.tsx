@@ -431,7 +431,7 @@ export function SceneBackdrop({ reef = 6 }: { reef?: number }) {
 
 // ---------- swimming friends (used by the animated layer) ----------
 
-const SoftDefs = () => (
+export const SoftDefs = () => (
   <Defs>
     <RadialGradient id="sf-shine" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
       <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.7} />
