@@ -32,8 +32,8 @@ With `PLAID_ENV = "sandbox"` Plaid uses fake banks. In Link choose "First Platyp
 2. In `wrangler.toml` set `PLAID_ENV = "production"` and `REDIRECT_URI = "https://m1c4m41.github.io/doughy/"`.
 3. Store the Production secret: `bash worker/set-plaid-keys.sh production` (tests it with Plaid first).
 4. `npx wrangler deploy`.
-To go back to fake banks, reverse steps 2-3 (`bash worker/set-plaid-keys.sh` uses Sandbox). Banks that log you in on their own site (Chase, etc.) also need `REDIRECT_URI` set to
-`https://m1c4m41.github.io/doughy/` here AND added under Plaid dashboard > Developers > API > Allowed redirect URIs.
+To go back to fake banks, reverse steps 2-3 (`bash worker/set-plaid-keys.sh` uses Sandbox).
+Banks that log you in on their own site (Navy Federal, Chase, etc.) need the redirect address in both places (steps 1 and 2).
 
 ## Tests
 
