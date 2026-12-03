@@ -89,6 +89,20 @@ assert.equal(dg.clientIdLength, 3);
 assert.equal(dg.secretLength, 3);
 assert.equal(JSON.stringify(dg).includes('"sec"'), false, 'no secret values leaked');
 assert.equal(JSON.stringify(dg).includes('"cid"'), false, 'no client id value leaked');
+// no APP_KEY configured: allowed browser origin passes; no origin or bad origin does not
+const noKeyEnv = { ...env, APP_KEY: undefined };
+const raw = (origin) =>
+  worker.fetch(
+    new Request('https://w.example/link-token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) },
+      body: '{}',
+    }),
+    noKeyEnv
+  );
+assert.equal((await raw('https://m1c4m41.github.io')).status, 200);
+assert.equal((await raw(null)).status, 401);
+assert.equal((await raw('https://evil.example')).status, 403);
 // unknown + method
 assert.equal((await call('/nope', {}, ok)).status, 404);
 assert.equal((await call('/constructor', {}, ok)).status, 404);

@@ -146,8 +146,14 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (request.method !== 'POST') return reply({ error: 'POST only' }, 405, cors);
 
-    if (!env.APP_KEY || !safeEqual(request.headers.get('x-app-key') || '', env.APP_KEY)) {
-      return reply({ error: 'Wrong or missing sync key' }, 401, cors);
+    if (env.APP_KEY) {
+      if (!safeEqual(request.headers.get('x-app-key') || '', env.APP_KEY)) {
+        return reply({ error: 'Wrong or missing sync key' }, 401, cors);
+      }
+    } else if (!origin) {
+      // No key configured: only browser requests from an allowed site get through
+      // (the origin check above already rejected disallowed sites).
+      return reply({ error: 'Browser requests only' }, 401, cors);
     }
 
     const path = new URL(request.url).pathname;

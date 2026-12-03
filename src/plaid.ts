@@ -57,14 +57,15 @@ export function clearPlaid() {
 
 async function api<T>(path: string, body: object = {}): Promise<T> {
   const { url, key } = getConfig();
-  if (!url || !key) throw new Error('Enter the sync server address and sync key first.');
+  if (!url) throw new Error('Enter the sync server address first.');
   const base = url.replace(/\/+$/, '');
   if (!/^https:\/\//.test(base) && !/^http:\/\/localhost[:/]?/.test(base)) {
     throw new Error('The sync server address must start with https://');
   }
   const res = await fetch(base + path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-app-key': key },
+    // The key is optional: the worker only demands it if an APP_KEY secret is set.
+    headers: { 'content-type': 'application/json', ...(key ? { 'x-app-key': key } : {}) },
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));

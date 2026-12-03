@@ -42,7 +42,7 @@ export default function BankSync({ onChanged }: { onChanged: () => void }) {
       />
       <TextInput
         style={styles.input}
-        placeholder="Sync key"
+        placeholder="Sync key (leave blank if you removed it)"
         secureTextEntry={!showKey}
         autoCapitalize="none"
         autoCorrect={false}
