@@ -59,9 +59,9 @@ export function Scene({ onSlot }: { onSlot?: (i: number) => void }) {
           ))
         : null}
       {/* the otter sits on top of the rock */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: '50%', marginLeft: -60, top: `${((292 - 90) / SCENE_H) * 100}%` }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: '50%', marginLeft: -80, top: `${((298 - 74) / SCENE_H) * 100}%` }}>
         <Floaty>
-          <Otter size={120} bag />
+          <Otter size={160} bag />
         </Floaty>
       </View>
     </View>

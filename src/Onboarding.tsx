@@ -39,7 +39,7 @@ export default function Onboarding() {
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 22, gap: 14, alignItems: 'center', paddingTop: 50 }}>
       <View style={{ width: '100%', maxWidth: 420, gap: 14 }}>
         <View style={{ alignItems: 'center' }}>
-          <Otter size={170} bag />
+          <Otter size={240} bag />
         </View>
         {step === 0 ? (
           <>

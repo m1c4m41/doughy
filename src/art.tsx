@@ -1,5 +1,6 @@
 // Hand-drawn SVG art: the otter, the whale, shells and city decorations.
 import React from 'react';
+import { Image, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 // ---------- shells and pearls ----------
@@ -43,77 +44,34 @@ export function Pearl({ size = 22 }: { size?: number }) {
 
 type Mood = 'happy' | 'sleepy';
 
-export function OtterArt({ bag = false, shells = true, mood = 'happy' }: { bag?: boolean; shells?: boolean; mood?: Mood }) {
-  // drawn in a 130 x 100 box: a smooth torpedo body, head up and to the right, like the game's seal
-  return (
-    <G>
-      <Defs>
-        <LinearGradient id="ot-body" x1="0.1" y1="0" x2="0.9" y2="1">
-          <Stop offset="0" stopColor="#FFF1F8" />
-          <Stop offset="0.5" stopColor="#FFD3E8" />
-          <Stop offset="1" stopColor="#F7A8CC" />
-        </LinearGradient>
-        <LinearGradient id="ot-dark" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#FFC2DC" />
-          <Stop offset="1" stopColor="#F28DB8" />
-        </LinearGradient>
-        <RadialGradient id="ot-shine" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.8} />
-          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
-        </RadialGradient>
-        <RadialGradient id="ot-shade" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
-          <Stop offset="0" stopColor="#E070A4" stopOpacity={0.45} />
-          <Stop offset="1" stopColor="#E070A4" stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <G transform="rotate(-10 64 56)">
-        <Ellipse cx={62} cy={96} rx={44} ry={4.5} fill="#3B2A5A" opacity={0.1} />
-        {/* tail flukes */}
-        <Path d="M30 68 C18 70 8 80 4 94 C14 92 24 86 34 78 Z" fill="url(#ot-dark)" />
-        <Path d="M34 72 C28 82 28 92 34 98 C42 92 44 82 40 72 Z" fill="url(#ot-dark)" opacity={0.9} />
-        {/* one smooth body: slim at the tail, round head, gently upturned snout */}
-        <Path d="M26 70 C28 48 58 34 86 34 C106 34 120 42 124 52 C126 60 120 66 110 68 C94 74 72 86 48 84 C34 82 25 78 26 70 Z" fill="url(#ot-body)" />
-        {/* the cheek and back catch the light, the belly side falls into soft shade */}
-        <Ellipse cx={76} cy={42} rx={36} ry={9} fill="url(#ot-shine)" />
-        <Ellipse cx={104} cy={46} rx={13} ry={7} fill="url(#ot-shine)" opacity={0.8} />
-        <Ellipse cx={58} cy={80} rx={34} ry={8} fill="url(#ot-shade)" />
-        {/* small ear */}
-        <Ellipse cx={92} cy={40} rx={4.4} ry={3.4} fill="#F5A8CA" />
-        {/* tiny square eye, nose and whiskers */}
-        {mood === 'happy' ? (
-          <Rect x={103} y={46} width={7.5} height={8} rx={1.6} fill="#1E1A24" />
-        ) : (
-          <Path d="M102 51 Q107 55 112 51" stroke="#1E1A24" strokeWidth={2.2} fill="none" strokeLinecap="round" />
-        )}
-        <Ellipse cx={123.4} cy={52} rx={2.6} ry={2.2} fill="#E8528E" />
-        <Path d="M116 62 Q121 63 124 60" stroke="#E8528E" strokeWidth={1.2} fill="none" strokeLinecap="round" />
-        <Path d="M118 57 L129 55 M118 59 L130 60 M117 61 L128 65" stroke="#E8528E" strokeWidth={0.8} opacity={0.8} strokeLinecap="round" />
-        {/* side flipper */}
-        <Path d="M46 66 C38 70 36 84 44 90 C54 92 66 88 70 78 C66 66 56 62 46 66 Z" fill="url(#ot-dark)" />
-        <Ellipse cx={52} cy={72} rx={7} ry={3} fill="url(#ot-shine)" opacity={0.7} />
-        {shells && (
-          <G transform="translate(66 62) scale(0.52)">
-            <ShellArt />
-          </G>
-        )}
-        {bag && (
-          <G>
-            <Path d="M52 48 Q70 40 92 46" stroke="#F5C9A6" strokeWidth={3} fill="none" strokeLinecap="round" />
-            <Rect x={36} y={56} width={20} height={17} rx={6} fill="#FFD7BC" />
-            <Rect x={36} y={56} width={20} height={6.5} rx={4} fill="#FFEBDC" />
-            <Circle cx={46} cy={66} r={2.2} fill="#F5C26B" />
-          </G>
-        )}
-      </G>
-    </G>
-  );
-}
+// The otter is the game's seal artwork recolored brown. Shells and the bag are drawn on top.
+const OTTER_IMG = require('../assets/otter.png');
+const OTTER_W = 356;
+const OTTER_H = 182;
 
-export function Otter({ size = 110, bag = false, shells = true, mood = 'happy' }: { size?: number; bag?: boolean; shells?: boolean; mood?: Mood }) {
+export function Otter({ size = 110, bag = false, shells = true }: { size?: number; bag?: boolean; shells?: boolean; mood?: Mood }) {
+  const h = (size * OTTER_H) / OTTER_W;
   return (
-    <Svg width={size} height={(size * 100) / 130} viewBox="0 0 130 100">
-      <OtterArt bag={bag} shells={shells} mood={mood} />
-    </Svg>
+    <View style={{ width: size, height: h }}>
+      <Image source={OTTER_IMG} style={{ width: size, height: h }} resizeMode="contain" />
+      {(shells || bag) && (
+        <Svg width={size} height={h} viewBox={`0 0 ${OTTER_W} ${OTTER_H}`} style={{ position: 'absolute', left: 0, top: 0 }}>
+          {bag && (
+            <G>
+              <Path d="M150 70 Q190 40 262 56" stroke="#F0BE9C" strokeWidth={7} fill="none" strokeLinecap="round" />
+              <Rect x={112} y={96} width={52} height={44} rx={13} fill="#FFD7BC" />
+              <Rect x={112} y={96} width={52} height={17} rx={9} fill="#FFEBDC" />
+              <Circle cx={138} cy={122} r={5.5} fill="#F5C26B" />
+            </G>
+          )}
+          {shells && (
+            <G transform="translate(190 92) scale(1.25)">
+              <ShellArt />
+            </G>
+          )}
+        </Svg>
+      )}
+    </View>
   );
 }
 
@@ -168,6 +126,15 @@ export function Whale({ size = 170 }: { size?: number }) {
       <Rect x={32} y={57.2} width={2.2} height={2.2} rx={0.8} fill="#fff" opacity={0.8} />
     </Svg>
   );
+}
+
+const WHALE_IMG = require('../assets/whale.png');
+const WHALE_W = 410;
+const WHALE_H = 446;
+
+/** The game's humpback, cut out of the artwork. It runs off the right and bottom edges, so place it in a box that clips. */
+export function WhalePhoto({ width = 240 }: { width?: number }) {
+  return <Image source={WHALE_IMG} style={{ width, height: (width * WHALE_H) / WHALE_W }} resizeMode="contain" />;
 }
 
 // ---------- decorations (each drawn in a 100 x 100 box, standing on y = 100) ----------
