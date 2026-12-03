@@ -55,7 +55,7 @@ export default function App() {
   useEffect(() => {
     if (unlocked && data.onboarded) runDue();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dueKey]);
+  }, [dueKey, data.txns]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {

@@ -26,7 +26,7 @@ export function emptyData(): AppData {
     contributedTotal: 0,
     bonusPearls: 0,
     pearlsSpent: 0,
-    thriftMonths: [],
+    thriftPearls: {},
     ownedDecor: [],
     slots: Array(SLOT_COUNT).fill(null),
   };
@@ -80,7 +80,11 @@ export function sanitize(raw: any): AppData {
       : null
   );
   d.contributedTotal = isNum(raw.contributedTotal) ? Math.max(0, raw.contributedTotal) : 0;
-  d.thriftMonths = list(raw.thriftMonths, (m) => (isStr(m) && /^\d{4}-\d{2}$/.test(m) ? m : null));
+  if (raw.thriftPearls && typeof raw.thriftPearls === 'object') {
+    for (const [m, v] of Object.entries(raw.thriftPearls as Record<string, unknown>)) {
+      if (/^\d{4}-\d{2}$/.test(m) && isNum(v) && v > 0) d.thriftPearls[m] = Math.min(100, Math.floor(v));
+    }
+  }
   d.bonusPearls = isNum(raw.bonusPearls) ? Math.max(0, Math.floor(raw.bonusPearls)) : 0;
   d.pearlsSpent = isNum(raw.pearlsSpent) ? Math.max(0, Math.floor(raw.pearlsSpent)) : 0;
   d.ownedDecor = list(raw.ownedDecor, (x): string | null => (isStr(x) ? x : null));
@@ -182,7 +186,7 @@ export function setOtterName(name: string) {
 /** Pay paychecks and collect bills that came due. Returns what happened so the app can celebrate. */
 export function processToday(): L.DueResult {
   const r = L.processDue(data, today());
-  const t = L.awardThrift(r.data, today());
+  const t = L.syncThrift(r.data, today());
   set(t.data);
   return { ...r, data: t.data, thrift: t.award };
 }

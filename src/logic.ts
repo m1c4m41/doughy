@@ -97,7 +97,7 @@ export function goalSaved(data: AppData, id: string): number {
   return round2(-data.ledger.filter((e) => e.kind === 'goal' && e.ref === id).reduce((s, e) => s + e.amount, 0));
 }
 
-export const pearlsEarned = (data: AppData) => Math.floor(data.contributedTotal / SHELLS_PER_PEARL + EPS) + data.bonusPearls;
+export const pearlsEarned = (data: AppData) => Math.floor(data.contributedTotal / SHELLS_PER_PEARL + EPS) + data.bonusPearls + thriftTotal(data);
 export const pearlsAvailable = (data: AppData) => pearlsEarned(data) - data.pearlsSpent;
 
 // ---------- income and whale visits ----------
@@ -163,17 +163,30 @@ export function thriftStatus(data: AppData, month: string): Thrift {
   return { income, spent, ratio, hasSpending, under: income > 0 && hasSpending && spent < income * THRIFT_LIMIT - EPS };
 }
 
-/** Looks at last month once. Under 30% of income spent earns pearls; either way the month is not checked again. */
-export function awardThrift(data: AppData, today: string): { data: AppData; award: ThriftAward | null } {
-  const month = shiftMonth(monthOf(today), -1);
-  if (data.thriftMonths.includes(month)) return { data, award: null };
-  const st = thriftStatus(data, month);
-  const judged = { ...data, thriftMonths: [...data.thriftMonths, month].slice(-36) };
-  if (!st.under) return { data: judged, award: null };
-  return {
-    data: { ...judged, bonusPearls: judged.bonusPearls + THRIFT_PEARLS },
-    award: { month, pearls: THRIFT_PEARLS, spent: st.spent, income: st.income },
-  };
+export const thriftTotal = (data: AppData) => Object.values(data.thriftPearls).reduce((s, v) => s + v, 0);
+
+/**
+ * Keeps this month's and last month's pearl bonus up to date every time it is called. The bonus is
+ * THRIFT_PEARLS while spending stays under the limit. If spending climbs back over, unspent bonus pearls
+ * are taken back (pearls already spent on decorations are safe).
+ */
+export function syncThrift(data: AppData, today: string): { data: AppData; award: ThriftAward | null } {
+  const now = monthOf(today);
+  let next = data;
+  let award: ThriftAward | null = null;
+  for (const month of [shiftMonth(now, -1), now]) {
+    const st = thriftStatus(next, month);
+    const old = next.thriftPearls[month] ?? 0;
+    let want = st.under ? THRIFT_PEARLS : 0;
+    if (want < old) want = Math.max(want, old - Math.max(0, pearlsAvailable(next)));
+    if (want === old) continue;
+    const thriftPearls = { ...next.thriftPearls };
+    if (want > 0) thriftPearls[month] = want;
+    else delete thriftPearls[month];
+    next = { ...next, thriftPearls };
+    if (want > old) award = { month, pearls: want - old, spent: st.spent, income: st.income };
+  }
+  return { data: next, award };
 }
 
 export type Upcoming = { bill: Bill; date: string };

@@ -49,7 +49,7 @@ export default function Celebrate({ moment, onNext }: { moment: Moment; onNext: 
               <T v="big">+{moment.pearls} pearls</T>
             </Animated.View>
             <T v="small" style={{ textAlign: 'center' }}>
-              You spent {fmtMoney(moment.spent)} of {fmtMoney(moment.income)} earned last month, under 30%. Bills aren't counted.
+              So far in {new Date(`${moment.month}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long' })} you've spent {fmtMoney(moment.spent)} of {fmtMoney(moment.income)} earned, under 30%. Stay under to keep these pearls. Bills aren't counted.
             </T>
           </>
         ) : moment.kind === 'work' ? (

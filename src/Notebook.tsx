@@ -73,12 +73,12 @@ export default function Notebook() {
           <T v="small">
             Spent {fmtMoney(th.spent)} of {fmtMoney(th.income)} earned ({Math.round(th.ratio * 100)}%).{' '}
             {isNow
-              ? `Finish the month under ${Math.round(THRIFT_LIMIT * 100)}% to earn ${THRIFT_PEARLS} pearls.`
+              ? `Stay under ${Math.round(THRIFT_LIMIT * 100)}% to earn ${THRIFT_PEARLS} pearls. They update as you spend.`
               : th.under
                 ? `Under ${Math.round(THRIFT_LIMIT * 100)}%, nice!`
                 : `Over ${Math.round(THRIFT_LIMIT * 100)}% this time.`}
           </T>
-          <T v="tiny">Bills the whale collects don't count as spending. Checked once, after the month ends.</T>
+          <T v="tiny">Bills the whale collects don't count as spending. If you go over, pearls you haven't spent yet are taken back.</T>
         </Card>
       ) : null}
 

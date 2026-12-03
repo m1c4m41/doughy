@@ -5,7 +5,7 @@ import * as L from './logic.ts';
 
 const base = () => ({
   version: 2, nextId: 1, txns: [], budgets: {}, otterName: 'Otto', onboarded: true, income: null,
-  envelopes: [], bills: [], goals: [], ledger: [], contributedTotal: 0, bonusPearls: 0, pearlsSpent: 0,
+  envelopes: [], bills: [], goals: [], ledger: [], contributedTotal: 0, bonusPearls: 0, pearlsSpent: 0, thriftPearls: {},
   ownedDecor: [], slots: Array(8).fill(null),
 });
 const withPouch = (n) => ({ ...base(), ledger: [{ id: 's', date: '2026-01-01', kind: 'start', amount: n }] });
@@ -243,20 +243,20 @@ test('reimbursements are left out of the spending split', () => {
   assert.equal(r.slices.length, 1);
 });
 
-test('spending under 30% of last month income earns pearls once', () => {
+test('thrift pearls follow spending live and spent pearls are safe', () => {
   const base = {
-    ledger: [{ id: 'i', date: '2026-11-05', kind: 'income', amount: 1000 }],
-    txns: [
-      { id: 1, date: '2026-11-10', description: 'x', amount: -200, category: 'Dining' },
-      { id: 2, date: '2026-11-11', description: 'rent', amount: -900, category: 'Bills' },
-    ],
-    thriftMonths: [], bonusPearls: 0,
+    ledger: [{ id: 'i', date: '2026-12-01', kind: 'income', amount: 1000 }],
+    txns: [{ id: 1, date: '2026-12-02', description: 'x', amount: -200, category: 'Dining' }, { id: 2, date: '2026-12-02', description: 'rent', amount: -900, category: 'Bills' }],
+    thriftPearls: {}, contributedTotal: 0, bonusPearls: 0, pearlsSpent: 0,
   };
-  const a = L.awardThrift(base, '2026-12-03');
+  const a = L.syncThrift(base, '2026-12-03');
   assert.equal(a.award.pearls, 5);
-  assert.equal(a.data.bonusPearls, 5);
-  assert.equal(L.awardThrift(a.data, '2026-12-20').award, null);
-  const over = { ...base, txns: [{ id: 1, date: '2026-11-10', description: 'x', amount: -400, category: 'Dining' }] };
-  assert.equal(L.awardThrift(over, '2026-12-03').award, null);
-  assert.equal(L.awardThrift({ ...base, txns: [] }, '2026-12-03').award, null);
+  assert.equal(L.pearlsAvailable(a.data), 5);
+  assert.equal(L.syncThrift(a.data, '2026-12-03').award, null);
+  const over = { ...a.data, txns: [{ id: 1, date: '2026-12-02', description: 'x', amount: -400, category: 'Dining' }] };
+  assert.equal(L.pearlsAvailable(L.syncThrift(over, '2026-12-04').data), 0);
+  const spent = { ...over, pearlsSpent: 5 };
+  assert.equal(L.pearlsAvailable(L.syncThrift(spent, '2026-12-04').data), 0);
+  assert.equal(L.thriftTotal(L.syncThrift(spent, '2026-12-04').data), 5);
+  assert.equal(L.syncThrift({ ...base, txns: [] }, '2026-12-03').award, null);
 });
