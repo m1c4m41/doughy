@@ -78,6 +78,34 @@ async function api<T>(path: string, body: object = {}): Promise<T> {
   return data as T;
 }
 
+/** Checks the sync key against the worker without touching Plaid Link. */
+export async function testConnection(): Promise<string> {
+  const { key } = getConfig();
+  try {
+    const d = await api<{
+      keyRequired?: boolean;
+      plaidEnv: string;
+      clientIdLength: number;
+      secretLength: number;
+    }>('/diagnose');
+    const plaid = `Plaid mode: ${d.plaidEnv}, client ID ${d.clientIdLength} chars, secret ${d.secretLength} chars.`;
+    if (d.keyRequired === false) return `Server reachable. It does not require a sync key. ${plaid}`;
+    if (d.keyRequired === true) return `Key accepted (${key.length} characters). ${plaid}`;
+    return `Server reachable and accepted the request. ${plaid}`;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/sync key/i.test(msg)) {
+      return key
+        ? `Key rejected: the ${key.length}-character key in this app does not match the key stored on the server.`
+        : 'Key rejected: the server needs a sync key and this app has none. Paste it into the key box.';
+    }
+    if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+      return 'Could not reach the server. Check the address and your connection.';
+    }
+    return msg;
+  }
+}
+
 function loadPlaidScript(): Promise<void> {
   const w = window as unknown as { Plaid?: unknown };
   if (w.Plaid) return Promise.resolve();

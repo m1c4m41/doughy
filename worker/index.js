@@ -77,6 +77,7 @@ const routes = {
     const cid = env.PLAID_CLIENT_ID || '';
     const sec = env.PLAID_SECRET || '';
     return {
+      keyRequired: !!env.APP_KEY,
       plaidEnv: env.PLAID_ENV || '(unset, using sandbox)',
       clientIdLength: cid.length,
       secretLength: sec.length,

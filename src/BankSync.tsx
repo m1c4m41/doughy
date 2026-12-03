@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { connectBank, getConfig, linkedCount, saveConfig, syncAll } from './plaid';
+import { connectBank, getConfig, linkedCount, saveConfig, syncAll, testConnection } from './plaid';
 
 export default function BankSync({ onChanged }: { onChanged: () => void }) {
   const [url, setUrl] = useState(getConfig().url);
@@ -54,6 +54,9 @@ export default function BankSync({ onChanged }: { onChanged: () => void }) {
         <Text style={styles.link}>
           {showKey ? 'Hide key' : 'Show key'} · {key.trim().length} characters (a key from the openssl command is 48)
         </Text>
+      </Pressable>
+      <Pressable style={[styles.button, styles.secondary, busy && styles.disabled]} onPress={() => run(testConnection)}>
+        <Text style={styles.buttonText}>Test connection</Text>
       </Pressable>
       <Pressable style={[styles.button, busy && styles.disabled]} onPress={() => run(connectBank)}>
         <Text style={styles.buttonText}>Connect a bank</Text>
