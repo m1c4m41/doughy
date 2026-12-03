@@ -7,7 +7,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "experiments": {
-      "baseUrl": "/budget-app"
+      "baseUrl": "/doughy"
     },
     "ios": {
       "supportsTablet": true,
