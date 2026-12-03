@@ -1,0 +1,314 @@
+// Pure money rules for the otter city. No React, no storage: easy to test.
+import type { AppData, Bill, Envelope, Frequency, Goal, Txn } from './types';
+import { slotAccepts } from './types.ts';
+
+export const SHELLS_PER_PEARL = 5;
+export const GOAL_BONUS_PEARLS = 10;
+const EPS = 0.005;
+
+export const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// ---------- dates (all "YYYY-MM-DD" in local time) ----------
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export function todayStr(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function parts(s: string) {
+  const [y, m, d] = s.split('-').map(Number);
+  return { y, m, d };
+}
+
+export const isDateStr = (s: unknown): s is string =>
+  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+
+export function daysInMonth(y: number, m: number): number {
+  return new Date(y, m, 0).getDate(); // m is 1-12
+}
+
+export function addDays(s: string, n: number): string {
+  const { y, m, d } = parts(s);
+  return todayStr(new Date(y, m - 1, d + n));
+}
+
+/** Whole days from a to b (b minus a). */
+export function daysBetween(a: string, b: string): number {
+  const pa = parts(a);
+  const pb = parts(b);
+  return Math.round((Date.UTC(pb.y, pb.m - 1, pb.d) - Date.UTC(pa.y, pa.m - 1, pa.d)) / 86400000);
+}
+
+function addMonthsAnchored(s: string, months: number, anchorDay: number): string {
+  const { y, m } = parts(s);
+  const total = y * 12 + (m - 1) + months;
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  return `${ny}-${pad(nm)}-${pad(Math.min(anchorDay, daysInMonth(ny, nm)))}`;
+}
+
+/** The date after `current` for a schedule. The anchor keeps "the 31st" from drifting to the 28th. */
+export function advance(freq: Frequency, current: string, anchor: string): string {
+  switch (freq) {
+    case 'weekly':
+      return addDays(current, 7);
+    case 'biweekly':
+      return addDays(current, 14);
+    case 'monthly':
+      return addMonthsAnchored(current, 1, parts(anchor).d);
+    case 'yearly':
+      return addMonthsAnchored(current, 12, parts(anchor).d);
+  }
+}
+
+export const monthOf = (date: string) => date.slice(0, 7);
+
+export function shiftMonth(month: string, delta: number): string {
+  const { y, m } = parts(month + '-01');
+  const total = y * 12 + (m - 1) + delta;
+  return `${Math.floor(total / 12)}-${pad((total % 12) + 1)}`;
+}
+
+// ---------- the pouch and the ledger ----------
+
+export function pouch(data: AppData): number {
+  return round2(data.ledger.reduce((s, e) => s + e.amount, 0));
+}
+
+export function envelopeAllocated(data: AppData, id: string): number {
+  return round2(-data.ledger.filter((e) => e.kind === 'envelope' && e.ref === id).reduce((s, e) => s + e.amount, 0));
+}
+
+/** Spending in an envelope since it was created (refunds count against it). */
+export function envelopeSpent(data: AppData, env: Envelope, month?: string): number {
+  return round2(
+    data.txns
+      .filter((t) => t.category === env.name && t.date >= env.createdOn && (!month || monthOf(t.date) === month))
+      .reduce((s, t) => s - t.amount, 0)
+  );
+}
+
+export function envelopeBalance(data: AppData, env: Envelope): number {
+  return round2(envelopeAllocated(data, env.id) - envelopeSpent(data, env));
+}
+
+export function goalSaved(data: AppData, id: string): number {
+  return round2(-data.ledger.filter((e) => e.kind === 'goal' && e.ref === id).reduce((s, e) => s + e.amount, 0));
+}
+
+export const pearlsEarned = (data: AppData) => Math.floor(data.contributedTotal / SHELLS_PER_PEARL + EPS) + data.bonusPearls;
+export const pearlsAvailable = (data: AppData) => pearlsEarned(data) - data.pearlsSpent;
+
+// ---------- income and whale visits ----------
+
+export type Visit = { billId: string; name: string; emoji: string; amount: number; date: string };
+export type DueResult = { data: AppData; incomeTotal: number; incomeCount: number; visits: Visit[] };
+
+/**
+ * Pays every paycheck and collects every bill that has come due up to `today`. Each pay date and bill
+ * date is processed once because the schedule's nextDate moves forward as it goes.
+ */
+export function processDue(data: AppData, today: string): DueResult {
+  const ledger = data.ledger.slice();
+  let incomeTotal = 0;
+  let incomeCount = 0;
+  const visits: Visit[] = [];
+
+  let income = data.income;
+  if (income) {
+    let next = income.nextDate;
+    for (let guard = 0; next <= today && guard < 500; guard++) {
+      ledger.push({ id: `inc-${next}-${ledger.length}`, date: next, kind: 'income', amount: income.amount, note: income.name });
+      incomeTotal += income.amount;
+      incomeCount++;
+      next = advance(income.frequency, next, income.anchor);
+    }
+    if (next !== income.nextDate) income = { ...income, nextDate: next };
+  }
+
+  let changed = incomeCount > 0;
+  const bills = data.bills.map((b) => {
+    let next = b.nextDate;
+    for (let guard = 0; next <= today && guard < 500; guard++) {
+      ledger.push({ id: `bill-${b.id}-${next}`, date: next, kind: 'bill', ref: b.id, amount: -b.amount, note: b.name });
+      visits.push({ billId: b.id, name: b.name, emoji: b.emoji, amount: b.amount, date: next });
+      next = advance(b.frequency, next, b.anchor);
+    }
+    if (next === b.nextDate) return b;
+    changed = true;
+    return { ...b, nextDate: next };
+  });
+
+  if (!changed) return { data, incomeTotal: 0, incomeCount: 0, visits: [] };
+  visits.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return { data: { ...data, income, bills, ledger }, incomeTotal: round2(incomeTotal), incomeCount, visits };
+}
+
+export type Upcoming = { bill: Bill; date: string };
+
+/** Every whale visit from today through `days` days ahead (a weekly bill shows up each week). */
+export function upcomingVisits(data: AppData, today: string, days: number): Upcoming[] {
+  const end = addDays(today, days);
+  const out: Upcoming[] = [];
+  for (const bill of data.bills) {
+    let next = bill.nextDate;
+    for (let guard = 0; next <= end && guard < 200; guard++) {
+      if (next >= today) out.push({ bill, date: next });
+      next = advance(bill.frequency, next, bill.anchor);
+    }
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+// ---------- goals ----------
+
+export type GoalStatus = 'done' | 'ontrack' | 'behind' | 'overdue';
+export type GoalPlan = {
+  remaining: number;
+  daysLeft: number;
+  perMonth: number;
+  perWeek: number;
+  expected: number;
+  status: GoalStatus;
+  pct: number;
+};
+
+export function goalPlan(goal: Goal, saved: number, today: string): GoalPlan {
+  const remaining = Math.max(0, round2(goal.target - saved));
+  const daysLeft = daysBetween(today, goal.deadline);
+  const monthsLeft = daysLeft / 30.4375;
+  const perMonth = remaining === 0 ? 0 : monthsLeft > 1 ? round2(remaining / monthsLeft) : remaining;
+  const perWeek = remaining === 0 ? 0 : daysLeft > 7 ? round2(remaining / (daysLeft / 7)) : remaining;
+  const span = Math.max(1, daysBetween(goal.createdOn, goal.deadline));
+  const elapsed = Math.min(span, Math.max(0, daysBetween(goal.createdOn, today)));
+  const expected = round2((goal.target * elapsed) / span);
+  let status: GoalStatus;
+  if (saved + EPS >= goal.target) status = 'done';
+  else if (daysLeft < 0) status = 'overdue';
+  else status = saved + EPS >= expected ? 'ontrack' : 'behind';
+  return { remaining, daysLeft, perMonth, perWeek, expected, status, pct: goal.target > 0 ? Math.min(1, saved / goal.target) : 0 };
+}
+
+// ---------- moving shells around ----------
+
+export type Result = { ok: true; data: AppData; extra?: Record<string, unknown> } | { ok: false; error: string };
+
+const newId = (prefix: string, data: AppData) => `${prefix}${Date.now().toString(36)}${data.ledger.length}${Math.floor(Math.random() * 1e4).toString(36)}`;
+
+/** amount > 0 hands shells from the pouch to the envelope; amount < 0 takes unspent shells back. */
+export function allocate(data: AppData, envId: string, amount: number, today: string): Result {
+  const env = data.envelopes.find((e) => e.id === envId);
+  if (!env) return { ok: false, error: 'That envelope is gone.' };
+  amount = round2(amount);
+  if (!(Math.abs(amount) > EPS)) return { ok: false, error: 'Enter an amount.' };
+  if (amount > 0 && amount > pouch(data) + EPS) return { ok: false, error: 'Not enough shells in the pouch.' };
+  if (amount < 0 && -amount > Math.max(0, envelopeBalance(data, env)) + EPS) {
+    return { ok: false, error: "That's more than is left in this envelope." };
+  }
+  const entry = { id: newId('env', data), date: today, kind: 'envelope' as const, ref: envId, amount: -amount, note: env.name };
+  return { ok: true, data: { ...data, ledger: [...data.ledger, entry] } };
+}
+
+/** Puts shells from the pouch toward a goal. Reaching the target pays a one-time pearl bonus. */
+export function contribute(data: AppData, goalId: string, amount: number, today: string): Result {
+  const goal = data.goals.find((g) => g.id === goalId);
+  if (!goal) return { ok: false, error: 'That goal is gone.' };
+  amount = round2(amount);
+  if (!(amount > EPS)) return { ok: false, error: 'Enter an amount.' };
+  if (amount > pouch(data) + EPS) return { ok: false, error: 'Not enough shells in the pouch.' };
+  const entry = { id: newId('goal', data), date: today, kind: 'goal' as const, ref: goalId, amount: -amount, note: goal.name };
+  let next: AppData = { ...data, ledger: [...data.ledger, entry], contributedTotal: round2(data.contributedTotal + amount) };
+  let completed = false;
+  if (!goal.bonusPaid && goalSaved(next, goalId) + EPS >= goal.target) {
+    completed = true;
+    next = {
+      ...next,
+      bonusPearls: next.bonusPearls + GOAL_BONUS_PEARLS,
+      goals: next.goals.map((g) => (g.id === goalId ? { ...g, bonusPaid: true } : g)),
+    };
+  }
+  return { ok: true, data: next, extra: { completed } };
+}
+
+/** Closing an envelope or goal returns its remaining shells to the pouch. */
+export function closeEnvelope(data: AppData, envId: string, today: string): AppData {
+  const env = data.envelopes.find((e) => e.id === envId);
+  if (!env) return data;
+  const back = Math.max(0, envelopeBalance(data, env));
+  const ledger = back > EPS ? [...data.ledger, { id: newId('envx', data), date: today, kind: 'envelope' as const, ref: envId, amount: back, note: `${env.name} closed` }] : data.ledger;
+  return { ...data, ledger, envelopes: data.envelopes.filter((e) => e.id !== envId) };
+}
+
+export function closeGoal(data: AppData, goalId: string, today: string): AppData {
+  const goal = data.goals.find((g) => g.id === goalId);
+  if (!goal) return data;
+  const back = goalSaved(data, goalId);
+  const ledger = back > EPS ? [...data.ledger, { id: newId('goalx', data), date: today, kind: 'goal' as const, ref: goalId, amount: back, note: `${goal.name} closed` }] : data.ledger;
+  return { ...data, ledger, goals: data.goals.filter((g) => g.id !== goalId) };
+}
+
+/** null if the name is fine, otherwise what is wrong with it. */
+export function checkEnvelopeName(data: AppData, rawName: string, exceptId?: string): string | null {
+  const name = rawName.trim();
+  if (!name) return 'Give it a name.';
+  if (name.length > 24) return 'Keep the name under 24 letters.';
+  if (data.envelopes.some((e) => e.id !== exceptId && e.name.toLowerCase() === name.toLowerCase())) {
+    return 'You already have an envelope with that name.';
+  }
+  if (['bills', 'income', 'other'].includes(name.toLowerCase())) return `"${name}" is a reserved name.`;
+  return null;
+}
+
+export function renameEnvelope(data: AppData, envId: string, patch: Partial<Pick<Envelope, 'name' | 'emoji' | 'color'>>): Result {
+  const env = data.envelopes.find((e) => e.id === envId);
+  if (!env) return { ok: false, error: 'That envelope is gone.' };
+  const name = (patch.name ?? env.name).trim();
+  const problem = checkEnvelopeName(data, name, envId);
+  if (problem) return { ok: false, error: problem };
+  const txns = name === env.name ? data.txns : data.txns.map((t) => (t.category === env.name ? { ...t, category: name } : t));
+  return { ok: true, data: { ...data, txns, envelopes: data.envelopes.map((e) => (e.id === envId ? { ...e, ...patch, name } : e)) } };
+}
+
+// ---------- decorations ----------
+
+export function buyDecor(data: AppData, decorId: string, cost: number): Result {
+  if (data.ownedDecor.includes(decorId)) return { ok: false, error: 'You already own this one.' };
+  if (pearlsAvailable(data) < cost) return { ok: false, error: `Needs ${cost} pearls.` };
+  const slots = data.slots.slice();
+  const free = slots.findIndex((s, i) => s === null && slotAccepts(i, decorId));
+  if (free >= 0) slots[free] = decorId;
+  return { ok: true, data: { ...data, ownedDecor: [...data.ownedDecor, decorId], pearlsSpent: data.pearlsSpent + cost, slots } };
+}
+
+/** Put an owned decoration in a spot (or clear it with null). A decoration lives in one spot at a time. */
+export function placeDecor(data: AppData, slot: number, decorId: string | null): AppData {
+  if (slot < 0 || slot >= data.slots.length) return data;
+  if (decorId !== null && !data.ownedDecor.includes(decorId)) return data;
+  if (decorId !== null && !slotAccepts(slot, decorId)) return data;
+  const slots = data.slots.map((s) => (s === decorId ? null : s));
+  slots[slot] = decorId;
+  return { ...data, slots };
+}
+
+// ---------- the notebook and spending split ----------
+
+export type Slice = { category: string; total: number; pct: number };
+
+/** Spending by category for a month (income excluded; refunds reduce a category). */
+export function distribution(txns: Txn[], month: string): { slices: Slice[]; total: number } {
+  const totals = new Map<string, number>();
+  for (const t of txns) {
+    if (monthOf(t.date) !== month || t.category === 'Income') continue;
+    totals.set(t.category, (totals.get(t.category) ?? 0) - t.amount);
+  }
+  const rows = [...totals.entries()].filter(([, v]) => v > EPS).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const total = round2(rows.reduce((s, [, v]) => s + v, 0));
+  return { total, slices: rows.map(([category, v]) => ({ category, total: round2(v), pct: total > 0 ? v / total : 0 })) };
+}
+
+export function fmtMoney(n: number): string {
+  const whole = Math.abs(n - Math.round(n)) < EPS;
+  const s = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+  return `${n < -EPS ? '-' : ''}$${s}`;
+}

@@ -1,0 +1,226 @@
+// Run: node --test src/logic.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from './logic.ts';
+
+const base = () => ({
+  version: 2, nextId: 1, txns: [], budgets: {}, otterName: 'Otto', onboarded: true, income: null,
+  envelopes: [], bills: [], goals: [], ledger: [], contributedTotal: 0, bonusPearls: 0, pearlsSpent: 0,
+  ownedDecor: [], slots: Array(8).fill(null),
+});
+const withPouch = (n) => ({ ...base(), ledger: [{ id: 's', date: '2026-01-01', kind: 'start', amount: n }] });
+const env = (id, name, createdOn = '2026-01-01') => ({ id, name, emoji: 'x', color: '#fff', createdOn });
+
+test('dates: month-end schedules keep their anchor day', () => {
+  assert.equal(L.advance('monthly', '2026-01-31', '2026-01-31'), '2026-02-28');
+  assert.equal(L.advance('monthly', '2026-02-28', '2026-01-31'), '2026-03-31');
+  assert.equal(L.advance('monthly', '2026-12-15', '2026-12-15'), '2027-01-15');
+  assert.equal(L.advance('yearly', '2028-02-29', '2028-02-29'), '2029-02-28');
+  assert.equal(L.advance('yearly', '2031-02-28', '2028-02-29'), '2032-02-29');
+  assert.equal(L.advance('weekly', '2026-12-28', '2026-12-28'), '2027-01-04');
+  assert.equal(L.advance('biweekly', '2026-12-18', '2026-12-18'), '2027-01-01');
+});
+
+test('dates: daysBetween and shiftMonth', () => {
+  assert.equal(L.daysBetween('2026-03-07', '2026-03-09'), 2);
+  assert.equal(L.daysBetween('2026-03-01', '2026-04-01'), 31);
+  assert.equal(L.daysBetween('2026-03-09', '2026-03-07'), -2);
+  assert.equal(L.shiftMonth('2026-01', -1), '2025-12');
+  assert.equal(L.shiftMonth('2026-12', 1), '2027-01');
+});
+
+test('income: pays every missed paycheck exactly once', () => {
+  const d = { ...base(), income: { name: 'Job', amount: 1000, frequency: 'biweekly', nextDate: '2026-12-01', anchor: '2026-12-01' } };
+  const r = L.processDue(d, '2026-12-30'); // Dec 1, 15, 29
+  assert.equal(r.incomeCount, 3);
+  assert.equal(r.incomeTotal, 3000);
+  assert.equal(L.pouch(r.data), 3000);
+  assert.equal(r.data.income.nextDate, '2027-01-12');
+  const again = L.processDue(r.data, '2026-12-30');
+  assert.equal(again.incomeCount, 0);
+  assert.equal(L.pouch(again.data), 3000, 'second open pays nothing more');
+  assert.equal(again.data, r.data, 'untouched data is returned as is');
+});
+
+test('income: a future payday pays nothing yet', () => {
+  const d = { ...base(), income: { name: 'Job', amount: 500, frequency: 'monthly', nextDate: '2026-12-20', anchor: '2026-12-20' } };
+  const r = L.processDue(d, '2026-12-19');
+  assert.equal(r.incomeCount, 0);
+  assert.equal(L.processDue(d, '2026-12-20').incomeCount, 1, 'payday itself pays');
+});
+
+test('whale: collects due bills, can leave the pouch short, never repeats', () => {
+  const d = {
+    ...withPouch(100),
+    bills: [{ id: 'rent', name: 'Rent', emoji: 'h', amount: 1500, frequency: 'monthly', nextDate: '2026-12-01', anchor: '2026-12-01' }],
+  };
+  const r = L.processDue(d, '2026-12-03');
+  assert.equal(r.visits.length, 1);
+  assert.equal(r.visits[0].amount, 1500);
+  assert.equal(L.pouch(r.data), -1400);
+  assert.equal(r.data.bills[0].nextDate, '2027-01-01');
+  assert.equal(L.processDue(r.data, '2026-12-03').visits.length, 0);
+});
+
+test('whale: a weekly bill missed for 3 weeks makes 3 visits', () => {
+  const d = { ...withPouch(500), bills: [{ id: 'g', name: 'Gym', emoji: 'g', amount: 10, frequency: 'weekly', nextDate: '2026-12-01', anchor: '2026-12-01' }] };
+  const r = L.processDue(d, '2026-12-16'); // 1, 8, 15
+  assert.equal(r.visits.length, 3);
+  assert.equal(L.pouch(r.data), 470);
+});
+
+test('upcoming visits repeat inside the window and skip the past', () => {
+  const d = { ...base(), bills: [{ id: 'g', name: 'Gym', emoji: 'g', amount: 10, frequency: 'weekly', nextDate: '2026-12-05', anchor: '2026-12-05' }] };
+  const u = L.upcomingVisits(d, '2026-12-03', 20); // 5, 12, 19
+  assert.deepEqual(u.map((x) => x.date), ['2026-12-05', '2026-12-12', '2026-12-19']);
+});
+
+test('envelopes: allocate, spend, take back', () => {
+  let d = { ...withPouch(300), envelopes: [env('a', 'Dining')] };
+  let r = L.allocate(d, 'a', 100, '2026-12-01');
+  assert.ok(r.ok);
+  d = r.data;
+  assert.equal(L.pouch(d), 200);
+  d = { ...d, txns: [{ id: 1, date: '2026-12-02', description: 'Pizza', amount: -30, category: 'Dining' }] };
+  assert.equal(L.envelopeBalance(d, d.envelopes[0]), 70);
+  assert.equal(L.allocate(d, 'a', -80, '2026-12-02').ok, false, 'cannot take back shells already spent');
+  r = L.allocate(d, 'a', -70, '2026-12-02');
+  assert.ok(r.ok);
+  assert.equal(L.pouch(r.data), 270);
+  assert.equal(L.envelopeBalance(r.data, r.data.envelopes[0]), 0);
+});
+
+test('envelopes: cannot allocate more than the pouch holds', () => {
+  const d = { ...withPouch(50), envelopes: [env('a', 'Dining')] };
+  assert.equal(L.allocate(d, 'a', 50.01, '2026-12-01').ok, false);
+  assert.ok(L.allocate(d, 'a', 50, '2026-12-01').ok);
+  assert.equal(L.allocate(d, 'a', 0, '2026-12-01').ok, false);
+});
+
+test('envelopes: spending before the envelope existed is ignored; refunds add back', () => {
+  const d = {
+    ...withPouch(0), envelopes: [env('a', 'Dining', '2026-12-01')],
+    txns: [
+      { id: 1, date: '2026-11-20', description: 'old', amount: -99, category: 'Dining' },
+      { id: 2, date: '2026-12-02', description: 'new', amount: -40, category: 'Dining' },
+      { id: 3, date: '2026-12-03', description: 'refund', amount: 10, category: 'Dining' },
+    ],
+  };
+  assert.equal(L.envelopeSpent(d, d.envelopes[0]), 30);
+  assert.equal(L.envelopeSpent(d, d.envelopes[0], '2026-12'), 30);
+  assert.equal(L.envelopeSpent(d, d.envelopes[0], '2026-11'), 0);
+});
+
+test('envelopes: rename carries transactions and rejects clashes', () => {
+  const d = { ...base(), envelopes: [env('a', 'Dining'), env('b', 'Fun')], txns: [{ id: 1, date: '2026-12-02', description: 'x', amount: -5, category: 'Dining' }] };
+  const r = L.renameEnvelope(d, 'a', { name: 'Eating Out' });
+  assert.ok(r.ok);
+  assert.equal(r.data.txns[0].category, 'Eating Out');
+  assert.equal(L.renameEnvelope(d, 'a', { name: 'fun' }).ok, false);
+  assert.equal(L.renameEnvelope(d, 'a', { name: 'Bills' }).ok, false);
+  assert.equal(L.renameEnvelope(d, 'a', { name: '  ' }).ok, false);
+});
+
+test('closing an envelope returns its leftover shells', () => {
+  let d = { ...withPouch(100), envelopes: [env('a', 'Dining')] };
+  d = L.allocate(d, 'a', 60, '2026-12-01').data;
+  const closed = L.closeEnvelope(d, 'a', '2026-12-05');
+  assert.equal(L.pouch(closed), 100);
+  assert.equal(closed.envelopes.length, 0);
+});
+
+test('goals: saving, pearls, one-time completion bonus', () => {
+  let d = { ...withPouch(1000), goals: [{ id: 'g', name: 'Trip', emoji: 't', target: 100, deadline: '2027-06-01', createdOn: '2026-12-01', bonusPaid: false }] };
+  let r = L.contribute(d, 'g', 47, '2026-12-02');
+  assert.ok(r.ok);
+  d = r.data;
+  assert.equal(L.goalSaved(d, 'g'), 47);
+  assert.equal(L.pearlsEarned(d), 9, '47 shells = 9 pearls');
+  assert.equal(r.extra.completed, false);
+  r = L.contribute(d, 'g', 53, '2026-12-03');
+  d = r.data;
+  assert.equal(r.extra.completed, true);
+  assert.equal(L.pearlsEarned(d), 20 + L.GOAL_BONUS_PEARLS);
+  r = L.contribute(d, 'g', 10, '2026-12-04');
+  assert.equal(r.extra.completed, false, 'bonus is paid only once');
+  assert.equal(L.pearlsEarned(r.data), 22 + L.GOAL_BONUS_PEARLS);
+  assert.equal(L.contribute(withPouch(5), 'g', 6, 'x').ok, false);
+});
+
+test('goals: closing returns shells but keeps earned pearls', () => {
+  let d = { ...withPouch(100), goals: [{ id: 'g', name: 'Trip', emoji: 't', target: 500, deadline: '2027-06-01', createdOn: '2026-12-01', bonusPaid: false }] };
+  d = L.contribute(d, 'g', 50, '2026-12-02').data;
+  const closed = L.closeGoal(d, 'g', '2026-12-03');
+  assert.equal(L.pouch(closed), 100);
+  assert.equal(L.pearlsEarned(closed), 10);
+});
+
+test('goal plan: pace, status', () => {
+  const g = { id: 'g', name: 'Trip', emoji: 't', target: 1200, deadline: '2027-12-01', createdOn: '2026-12-01', bonusPaid: false };
+  const p = L.goalPlan(g, 0, '2026-12-01');
+  assert.ok(Math.abs(p.perMonth - 100) < 1, `~100/mo, got ${p.perMonth}`);
+  assert.equal(p.status, 'ontrack');
+  assert.equal(L.goalPlan(g, 0, '2027-06-01').status, 'behind');
+  assert.equal(L.goalPlan(g, 1200, '2027-06-01').status, 'done');
+  assert.equal(L.goalPlan(g, 100, '2028-01-01').status, 'overdue');
+  assert.equal(L.goalPlan(g, 1200, '2027-06-01').perMonth, 0);
+});
+
+test('decor: buy needs pearls, auto-places, one spot each', () => {
+  let d = { ...base(), contributedTotal: 50 }; // 10 pearls
+  assert.equal(L.buyDecor(d, 'coral', 20).ok, false);
+  let r = L.buyDecor(d, 'coral', 4);
+  assert.ok(r.ok);
+  d = r.data;
+  assert.equal(L.pearlsAvailable(d), 6);
+  assert.equal(d.slots[0], 'coral');
+  assert.equal(L.buyDecor(d, 'coral', 4).ok, false, 'no duplicates');
+  d = L.buyDecor(d, 'chest', 5).data;
+  assert.equal(d.slots[1], 'chest');
+  d = L.placeDecor(d, 5, 'coral');
+  assert.equal(d.slots[0], null, 'moved, not copied');
+  assert.equal(d.slots[5], 'coral');
+  assert.equal(L.placeDecor(d, 2, 'castle'), d, 'cannot place what you do not own');
+});
+
+test('decor: floating things go in the water, standing things on the sand', () => {
+  let d = { ...base(), contributedTotal: 500 }; // 100 pearls
+  d = L.buyDecor(d, 'jelly', 8).data;
+  assert.equal(d.slots[6], 'jelly', 'jelly lands in a high spot');
+  d = L.buyDecor(d, 'castle', 20).data;
+  assert.equal(d.slots[0], 'castle', 'castle lands on the sand');
+  assert.equal(L.placeDecor(d, 0, 'jelly'), d, 'jelly cannot sit on the sand');
+  assert.equal(L.placeDecor(d, 7, 'castle'), d, 'castle cannot float');
+  assert.equal(L.placeDecor(d, 7, 'jelly').slots[7], 'jelly');
+  assert.equal(L.placeDecor(d, 7, 'jelly').slots[6], null);
+  assert.equal(L.placeDecor(d, 0, null).slots[0], null, 'can clear a spot');
+});
+
+test('distribution: spending split excludes income, handles refunds', () => {
+  const t = [
+    { id: 1, date: '2026-12-01', description: 'a', amount: -60, category: 'Dining' },
+    { id: 2, date: '2026-12-02', description: 'b', amount: -40, category: 'Groceries' },
+    { id: 3, date: '2026-12-03', description: 'pay', amount: 2000, category: 'Income' },
+    { id: 4, date: '2026-12-04', description: 'refund', amount: 20, category: 'Dining' },
+    { id: 5, date: '2026-11-04', description: 'old', amount: -500, category: 'Dining' },
+  ];
+  const { slices, total } = L.distribution(t, '2026-12');
+  assert.equal(total, 80);
+  assert.deepEqual(slices.map((s) => [s.category, s.total]), [['Dining', 40], ['Groceries', 40]], 'ties sort by name');
+  assert.ok(Math.abs(slices.reduce((s, x) => s + x.pct, 0) - 1) < 1e-9);
+  assert.deepEqual(L.distribution(t, '2026-10'), { total: 0, slices: [] });
+});
+
+test('money format', () => {
+  assert.equal(L.fmtMoney(1240), '$1,240');
+  assert.equal(L.fmtMoney(1240.5), '$1,240.50');
+  assert.equal(L.fmtMoney(-12.34), '-$12.34');
+  assert.equal(L.fmtMoney(0), '$0');
+});
+
+test('floating point: many small allocations never leave dust in the pouch', () => {
+  let d = { ...withPouch(10), envelopes: [env('a', 'Dining')] };
+  for (let i = 0; i < 100; i++) d = L.allocate(d, 'a', 0.1, '2026-12-01').data;
+  assert.equal(L.pouch(d), 0);
+  assert.equal(L.envelopeAllocated(d, 'a'), 10);
+});

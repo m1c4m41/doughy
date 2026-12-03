@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, TextInput } from 'react-native';
+import { Otter } from './art';
+import { C, FONT } from './theme';
 import { checkPasscode, hasPasscode, setPasscode } from './passcode';
 
 export default function PasscodeScreen({ onUnlock }: { onUnlock: () => void }) {
@@ -45,7 +47,8 @@ export default function PasscodeScreen({ onUnlock }: { onUnlock: () => void }) {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <Text style={styles.title}>Budget</Text>
+      <Otter size={110} />
+      <Text style={styles.title}>Doughy</Text>
       <Text style={styles.muted}>{heading}</Text>
       <TextInput
         style={styles.input}
@@ -68,14 +71,14 @@ export default function PasscodeScreen({ onUnlock }: { onUnlock: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f6f7f9', alignItems: 'center', justifyContent: 'center', gap: 12 },
-  title: { fontSize: 22, fontWeight: '700' },
-  muted: { color: '#6b7280' },
+  screen: { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  title: { fontSize: 26, fontWeight: '800', color: C.ink, fontFamily: FONT },
+  muted: { color: C.inkSoft, fontFamily: FONT },
   error: { color: '#c0262d' },
   input: {
     borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: 8,
+    borderColor: C.line,
+    borderRadius: 16,
     padding: 12,
     width: 200,
     textAlign: 'center',
@@ -83,6 +86,6 @@ const styles = StyleSheet.create({
     letterSpacing: 8,
     backgroundColor: '#fff',
   },
-  button: { backgroundColor: '#2f6fed', borderRadius: 10, paddingVertical: 14, paddingHorizontal: 32 },
+  button: { backgroundColor: C.lilacDeep, borderRadius: 99, paddingVertical: 14, paddingHorizontal: 32 },
   buttonText: { color: '#fff', fontWeight: '600' },
 });

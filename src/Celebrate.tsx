@@ -1,0 +1,70 @@
+// "The otter comes home from work" and "the whale collects" moments.
+import { useEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, View } from 'react-native';
+import { Otter, Shell, Whale } from './art';
+import { Btn, T } from './kit';
+import { fmtMoney } from './logic';
+import type { DueResult } from './logic';
+import { C } from './theme';
+
+export type Moment =
+  | { kind: 'work'; name: string; total: number; count: number }
+  | { kind: 'whale'; visits: DueResult['visits'] };
+
+export function momentsFrom(r: DueResult, otterName: string): Moment[] {
+  const out: Moment[] = [];
+  if (r.incomeCount > 0 && r.incomeTotal > 0) out.push({ kind: 'work', name: otterName, total: r.incomeTotal, count: r.incomeCount });
+  if (r.visits.length > 0) out.push({ kind: 'whale', visits: r.visits });
+  return out;
+}
+
+export default function Celebrate({ moment, onNext }: { moment: Moment; onNext: () => void }) {
+  const slide = useRef(new Animated.Value(0)).current;
+  const pop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    slide.setValue(0);
+    pop.setValue(0);
+    Animated.sequence([
+      Animated.timing(slide, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
+      Animated.spring(pop, { toValue: 1, useNativeDriver: false }),
+    ]).start();
+  }, [moment, slide, pop]);
+
+  const fromX = moment.kind === 'work' ? -260 : 260;
+  const total = moment.kind === 'whale' ? moment.visits.reduce((s, v) => s + v.amount, 0) : 0;
+
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 100, backgroundColor: 'rgba(120, 150, 200, 0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      <View style={{ width: '100%', maxWidth: 380, backgroundColor: moment.kind === 'work' ? '#FFF9E3' : '#E8F3FC', borderRadius: 30, padding: 22, alignItems: 'center', gap: 10, overflow: 'hidden' }}>
+        <Animated.View style={{ transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [fromX, 0] }) }] }}>
+          {moment.kind === 'work' ? <Otter size={130} bag /> : <Whale size={210} />}
+        </Animated.View>
+        {moment.kind === 'work' ? (
+          <>
+            <T v="title" style={{ textAlign: 'center' }}>{moment.name} is home from work!</T>
+            <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>
+              <Shell size={34} />
+              <T v="big">+{fmtMoney(moment.total)}</T>
+            </Animated.View>
+            <T v="small" style={{ textAlign: 'center' }}>{moment.count > 1 ? `${moment.count} paydays` : 'Payday'} found shells on the sea floor.</T>
+          </>
+        ) : (
+          <>
+            <T v="title" style={{ textAlign: 'center' }}>The whale stopped by 🐋</T>
+            <View style={{ width: '100%', gap: 6 }}>
+              {moment.visits.map((v, i) => (
+                <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <T v="body" style={{ fontSize: 18 }}>{v.emoji}</T>
+                  <T v="body" style={{ flex: 1 }}>{v.name}</T>
+                  <T v="body" style={{ fontWeight: '700' }}>-{fmtMoney(v.amount)}</T>
+                </View>
+              ))}
+            </View>
+            <T v="small" style={{ color: C.inkSoft }}>Collected {fmtMoney(total)} in shells for your bills.</T>
+          </>
+        )}
+        <Btn label="Thanks!" onPress={onNext} style={{ alignSelf: 'stretch' }} />
+      </View>
+    </View>
+  );
+}

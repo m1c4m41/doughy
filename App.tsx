@@ -1,352 +1,106 @@
 import { StatusBar } from 'expo-status-bar';
-import * as LocalAuthentication from 'expo-local-authentication';
-import * as DocumentPicker from 'expo-document-picker';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  AppState,
-  FlatList,
-  Platform,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import {
-  CATEGORIES,
-  Txn,
-  addTransactions,
-  getBudgets,
-  listTransactions,
-  setBudget,
-  setCategory,
-  wipeAll,
-} from './src/db';
-import { csvToTransactions } from './src/csv';
-import { confirmDestructive, notify } from './src/ui';
+import { AppState, Platform, Pressable, SafeAreaView, View } from 'react-native';
+import Celebrate, { Moment, momentsFrom } from './src/Celebrate';
+import Envelopes from './src/Envelopes';
+import Gallery from './src/Gallery';
+import Goals from './src/Goals';
+import Home from './src/Home';
+import Notebook from './src/Notebook';
+import Onboarding from './src/Onboarding';
 import PasscodeScreen from './src/PasscodeScreen';
-import BankSync from './src/BankSync';
-import Backup from './src/Backup';
-import { clearPlaid, resumeOAuth, returningFromBank } from './src/plaid';
+import Settings from './src/Settings';
+import Whale from './src/Whale';
+import { getData, processToday, useData } from './src/db';
+import { T } from './src/kit';
+import { notify } from './src/ui';
+import { resumeOAuth, returningFromBank } from './src/plaid';
+import { C } from './src/theme';
 
-type Tab = 'summary' | 'transactions' | 'import';
-
-const money = (n: number) =>
-  `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-
-const thisMonth = () => new Date().toISOString().slice(0, 7);
-
-function shiftMonth(m: string, delta: number) {
-  const [y, mo] = m.split('-').map(Number);
-  const d = new Date(y, mo - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
+type Tab = 'home' | 'envelopes' | 'whale' | 'goals' | 'notebook';
+const TABS: { id: Tab; icon: string; label: string }[] = [
+  { id: 'home', icon: '🏝️', label: 'City' },
+  { id: 'envelopes', icon: '🫙', label: 'Envelopes' },
+  { id: 'whale', icon: '🐋', label: 'Whale' },
+  { id: 'goals', icon: '🌟', label: 'Save up' },
+  { id: 'notebook', icon: '📒', label: 'Notebook' },
+];
 
 export default function App() {
+  const art = Platform.OS === 'web' && /[?&]art\b/.test(window.location.search);
   const [unlocked, setUnlocked] = useState(false);
-  const [tab, setTab] = useState<Tab>('summary');
-  const [month, setMonth] = useState(thisMonth());
-  const [txns, setTxns] = useState<Txn[]>([]);
-  const [budgets, setBudgets] = useState<Record<string, number>>({});
+  const [tab, setTab] = useState<Tab>('home');
+  const [settings, setSettings] = useState(false);
+  const [queue, setQueue] = useState<Moment[]>([]);
+  const data = useData();
+  const lastRun = useRef('');
 
-  const authing = useRef(false);
-  const lastAuthEnd = useRef(0);
-  const isUnlocked = useRef(false);
-
-  const unlock = useCallback(async () => {
-    // The system PIN/Face ID sheet makes the app go inactive then active again.
-    // Without this guard, that "active" event would start a new prompt: an endless loop.
-    // On web the passcode screen drives unlocking instead.
-    if (Platform.OS === 'web') return;
-    if (authing.current || isUnlocked.current) return;
-    authing.current = true;
-    try {
-      const hasHardware = await LocalAuthentication.hasHardwareAsync();
-      const enrolled = await LocalAuthentication.isEnrolledAsync();
-      let ok = true;
-      if (hasHardware && enrolled) {
-        const res = await LocalAuthentication.authenticateAsync({
-          promptMessage: 'Unlock Budget',
-        });
-        ok = res.success;
-      }
-      // else: no Face ID / passcode on this device, nothing to check against.
-      isUnlocked.current = ok;
-      setUnlocked(ok);
-    } finally {
-      lastAuthEnd.current = Date.now();
-      authing.current = false;
-    }
+  const runDue = useCallback(() => {
+    const key = new Date().toDateString();
+    if (!getData().onboarded) return;
+    const r = processToday();
+    const m = momentsFrom(r, getData().otterName);
+    lastRun.current = key;
+    if (m.length) setQueue((q) => [...q, ...m]);
   }, []);
 
+  // Paydays and whale visits are applied when you unlock, and when you come back on a new day.
   useEffect(() => {
-    unlock();
-    // Re-lock when the app goes to the background (not while the unlock sheet is open).
+    if (unlocked && data.onboarded) runDue();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocked, data.onboarded]);
+
+  // A bill or payday set for today is handled right away.
+  const dueKey = `${data.bills.map((b) => b.nextDate).join()}|${data.income?.nextDate ?? ''}`;
+  useEffect(() => {
+    if (unlocked && data.onboarded) runDue();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dueKey]);
+
+  useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
-      if (authing.current || Date.now() - lastAuthEnd.current < 2000) return;
-      if (s === 'background') {
-        isUnlocked.current = false;
-        setUnlocked(false);
-      }
-      if (s === 'active') unlock();
+      if (s === 'active' && unlocked && lastRun.current !== new Date().toDateString()) runDue();
     });
     return () => sub.remove();
-  }, [unlock]);
-
-  const refresh = useCallback(async () => {
-    setTxns(await listTransactions(month));
-    setBudgets(await getBudgets());
-  }, [month]);
-
-  useEffect(() => {
-    if (unlocked) refresh();
-  }, [unlocked, refresh]);
+  }, [unlocked, runDue]);
 
   // A bank that logs you in on its own site sends you back here; finish the connection.
   useEffect(() => {
     if (!unlocked || Platform.OS !== 'web' || !returningFromBank()) return;
-    setTab('import');
+    setSettings(true);
     resumeOAuth()
       .then((msg) => notify('Bank connection', msg))
-      .catch((e) => notify('Bank connection failed', e instanceof Error ? e.message : String(e)))
-      .finally(refresh);
-  }, [unlocked, refresh]);
+      .catch((e) => notify('Bank connection failed', e instanceof Error ? e.message : String(e)));
+  }, [unlocked]);
 
-  if (!unlocked && Platform.OS === 'web') {
-    return (
-      <PasscodeScreen
-        onUnlock={() => {
-          isUnlocked.current = true;
-          setUnlocked(true);
-        }}
-      />
-    );
-  }
-
-  if (!unlocked) {
-    return (
-      <SafeAreaView style={[styles.screen, styles.center]}>
-        <Text style={styles.title}>Budget</Text>
-        <Text style={styles.muted}>Locked</Text>
-        <Pressable style={styles.button} onPress={unlock}>
-          <Text style={styles.buttonText}>Unlock</Text>
-        </Pressable>
-        <StatusBar style="dark" />
-      </SafeAreaView>
-    );
-  }
-
-  const spentBy: Record<string, number> = {};
-  let income = 0;
-  let spent = 0;
-  for (const t of txns) {
-    if (t.amount > 0) income += t.amount;
-    else {
-      spent += -t.amount;
-      spentBy[t.category] = (spentBy[t.category] ?? 0) + -t.amount;
-    }
-  }
-
-  const importCsv = async () => {
-    try {
-      const pick = await DocumentPicker.getDocumentAsync({
-        type: ['text/csv', 'text/comma-separated-values', 'text/plain', '*/*'],
-        copyToCacheDirectory: true,
-      });
-      if (pick.canceled) return;
-      const asset = pick.assets[0];
-      let text: string;
-      if (Platform.OS === 'web') {
-        text = await (asset.file as Blob).text();
-      } else {
-        // Loaded lazily so the web build never touches the native file module.
-        const { File } = require('expo-file-system') as typeof import('expo-file-system');
-        text = await new File(asset.uri).text();
-      }
-      const rows = csvToTransactions(text);
-      const added = await addTransactions(rows);
-      await refresh();
-      notify('Import done', `${added} new of ${rows.length} rows (duplicates skipped).`);
-    } catch (e) {
-      notify('Import failed', e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  const confirmWipe = () =>
-    confirmDestructive(
-      'Delete all data?',
-      'This removes every transaction and budget from this phone.',
-      'Delete',
-      async () => {
-        await wipeAll();
-        if (Platform.OS === 'web') clearPlaid();
-        await refresh();
-      }
-    );
-
-  const cycleCategory = (t: Txn) => {
-    const next = CATEGORIES[(CATEGORIES.indexOf(t.category as never) + 1) % CATEGORIES.length];
-    setCategory(t.id, next).then(refresh);
-  };
+  if (art) return <Gallery />;
+  if (!unlocked) return <PasscodeScreen onUnlock={() => setUnlocked(true)} />;
+  if (!data.onboarded) return <Onboarding />;
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.monthRow}>
-        <Pressable onPress={() => setMonth(shiftMonth(month, -1))}>
-          <Text style={styles.arrow}>‹</Text>
-        </Pressable>
-        <Text style={styles.title}>{month}</Text>
-        <Pressable onPress={() => setMonth(shiftMonth(month, 1))}>
-          <Text style={styles.arrow}>›</Text>
-        </Pressable>
-      </View>
-
-      {tab === 'summary' && (
-        <FlatList
-          contentContainerStyle={styles.pad}
-          data={CATEGORIES.filter((c) => c !== 'Income')}
-          keyExtractor={(c) => c}
-          ListHeaderComponent={
-            <View style={styles.card}>
-              <Text style={styles.muted}>Income {money(income)}</Text>
-              <Text style={styles.big}>Spent {money(spent)}</Text>
-              <Text style={styles.muted}>Net {money(income - spent)}</Text>
-            </View>
-          }
-          renderItem={({ item: cat }) => (
-            <BudgetRow
-              category={cat}
-              spent={spentBy[cat] ?? 0}
-              limit={budgets[cat]}
-              onLimit={async (n) => {
-                await setBudget(cat, n);
-                await refresh();
-              }}
-            />
-          )}
-        />
-      )}
-
-      {tab === 'transactions' && (
-        <FlatList
-          contentContainerStyle={styles.pad}
-          data={txns}
-          keyExtractor={(t) => String(t.id)}
-          ListEmptyComponent={<Text style={styles.muted}>No transactions this month. Import a CSV.</Text>}
-          renderItem={({ item }) => (
-            <Pressable style={styles.txnRow} onPress={() => cycleCategory(item)}>
-              <View style={{ flex: 1 }}>
-                <Text numberOfLines={1}>{item.description}</Text>
-                <Text style={styles.muted}>
-                  {item.date} · {item.category} (tap to change)
-                </Text>
-              </View>
-              <Text style={{ color: item.amount < 0 ? '#111' : '#0a7d36' }}>{money(item.amount)}</Text>
-            </Pressable>
-          )}
-        />
-      )}
-
-      {tab === 'import' && (
-        <ScrollView contentContainerStyle={styles.pad}>
-          <Text style={styles.muted}>
-            Export transactions as CSV from your bank's website, save it to the Files app, then pick it here.
-            Everything stays on this phone. Nothing is uploaded.
-          </Text>
-          <Pressable style={styles.button} onPress={importCsv}>
-            <Text style={styles.buttonText}>Import CSV</Text>
-          </Pressable>
-          <Pressable style={[styles.button, styles.danger]} onPress={confirmWipe}>
-            <Text style={styles.buttonText}>Delete all data</Text>
-          </Pressable>
-          {Platform.OS === 'web' && <Backup onChanged={refresh} />}
-          {Platform.OS === 'web' && <BankSync onChanged={refresh} />}
-        </ScrollView>
-      )}
-
-      <View style={styles.tabBar}>
-        {(['summary', 'transactions', 'import'] as Tab[]).map((t) => (
-          <Pressable key={t} style={styles.tab} onPress={() => setTab(t)}>
-            <Text style={[styles.tabText, tab === t && styles.tabActive]}>{t}</Text>
-          </Pressable>
-        ))}
-      </View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="dark" />
+      <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+        <View style={{ flex: 1 }}>
+          {tab === 'home' && <Home onSettings={() => setSettings(true)} goTab={(t) => setTab(t as Tab)} />}
+          {tab === 'envelopes' && <Envelopes />}
+          {tab === 'whale' && <Whale />}
+          {tab === 'goals' && <Goals />}
+          {tab === 'notebook' && <Notebook />}
+        </View>
+        <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingVertical: 8, paddingBottom: 14, boxShadow: '0px -4px 16px rgba(110,100,170,0.12)' } as object}>
+          {TABS.map((t) => (
+            <Pressable key={t.id} onPress={() => setTab(t.id)} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+              <View style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14, backgroundColor: tab === t.id ? C.lilac : 'transparent' }}>
+                <T v="h2" style={{ fontSize: 20 }}>{t.icon}</T>
+              </View>
+              <T v="tiny" style={{ fontWeight: tab === t.id ? '800' : '400', color: tab === t.id ? C.ink : C.inkSoft }}>{t.label}</T>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      <Settings visible={settings} onClose={() => setSettings(false)} />
+      {queue.length > 0 ? <Celebrate moment={queue[0]} onNext={() => setQueue((q) => q.slice(1))} /> : null}
     </SafeAreaView>
   );
 }
-
-function BudgetRow(props: {
-  category: string;
-  spent: number;
-  limit?: number;
-  onLimit: (n: number) => void;
-}) {
-  const { category, spent, limit, onLimit } = props;
-  const [text, setText] = useState(limit ? String(limit) : '');
-  useEffect(() => setText(limit ? String(limit) : ''), [limit]);
-  const pct = limit ? Math.min(spent / limit, 1) : 0;
-  const over = limit ? spent > limit : false;
-  return (
-    <View style={styles.card}>
-      <View style={styles.rowBetween}>
-        <Text style={styles.bold}>{category}</Text>
-        <Text style={{ color: over ? '#c0262d' : '#111' }}>
-          {money(spent)}
-          {limit ? ` / ${money(limit)}` : ''}
-        </Text>
-      </View>
-      <View style={styles.barBg}>
-        <View style={[styles.barFill, { width: `${pct * 100}%`, backgroundColor: over ? '#c0262d' : '#2f6fed' }]} />
-      </View>
-      <TextInput
-        style={styles.input}
-        placeholder="Monthly budget"
-        keyboardType="decimal-pad"
-        value={text}
-        onChangeText={setText}
-        // Phones fire onEndEditing; browsers fire onBlur. Saving is idempotent, so wire all three.
-        onEndEditing={() => onLimit(parseFloat(text) || 0)}
-        onBlur={() => onLimit(parseFloat(text) || 0)}
-        onSubmitEditing={() => onLimit(parseFloat(text) || 0)}
-      />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f6f7f9' },
-  center: { alignItems: 'center', justifyContent: 'center', gap: 12 },
-  pad: { padding: 16, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700' },
-  big: { fontSize: 28, fontWeight: '700', marginVertical: 4 },
-  bold: { fontWeight: '600' },
-  muted: { color: '#6b7280' },
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 14, gap: 8, marginBottom: 12 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
-  monthRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 24, paddingTop: 12 },
-  arrow: { fontSize: 32, paddingHorizontal: 12 },
-  barBg: { height: 8, borderRadius: 4, backgroundColor: '#e5e7eb', overflow: 'hidden' },
-  barFill: { height: 8 },
-  input: { borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 8 },
-  txnRow: {
-    flexDirection: 'row',
-    gap: 12,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 12,
-    alignItems: 'center',
-  },
-  button: { backgroundColor: '#2f6fed', borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 12 },
-  danger: { backgroundColor: '#c0262d' },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  tabBar: { flexDirection: 'row', borderTopWidth: 1, borderColor: '#e5e7eb', backgroundColor: '#fff' },
-  tab: { flex: 1, padding: 16, alignItems: 'center' },
-  tabText: { color: '#6b7280', textTransform: 'capitalize' },
-  tabActive: { color: '#2f6fed', fontWeight: '700' },
-});

@@ -1,107 +1,354 @@
-import * as SQLite from 'expo-sqlite';
+// The app's one source of truth, saved in this browser's localStorage.
+// (The old Expo-Go/SQLite path is gone: the app is a web app now.)
+import { useSyncExternalStore } from 'react';
+import * as L from './logic';
+import { SLOT_COUNT, STARTER_ENVELOPES } from './types';
+import type { AppData, Bill, Envelope, Frequency, Goal, Income, IncomeFrequency, LedgerEntry, SyncTxn, Txn } from './types';
 
-import type { Txn } from './types';
+export type { AppData, Txn, SyncTxn, Envelope, Bill, Goal, Income } from './types';
 
-// Native (iOS/Android) storage. The web/PWA build uses db.web.ts instead:
-// Metro picks the .web.ts file automatically on web.
-export type { Txn, SyncTxn } from './types';
-export { CATEGORIES } from './types';
+const KEY = 'budget.data.v1'; // same key as before so existing data carries over
+const PRE_V2_COPY = 'budget.data.v1.pre-v2';
 
-// Backup/restore is only wired up for the web/PWA build.
-export async function exportData(): Promise<string> {
-  throw new Error('Backup is only available in the web app.');
+export function emptyData(): AppData {
+  return {
+    version: 2,
+    nextId: 1,
+    txns: [],
+    budgets: {},
+    otterName: 'Otto',
+    onboarded: false,
+    income: null,
+    envelopes: [],
+    bills: [],
+    goals: [],
+    ledger: [],
+    contributedTotal: 0,
+    bonusPearls: 0,
+    pearlsSpent: 0,
+    ownedDecor: [],
+    slots: Array(SLOT_COUNT).fill(null),
+  };
 }
-export async function importData(_json: string): Promise<number> {
-  throw new Error('Backup is only available in the web app.');
+
+// ---------- reading anything (saved data, backups) safely ----------
+
+const isStr = (x: unknown): x is string => typeof x === 'string';
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+function list<T>(x: unknown, f: (v: any) => T | null): T[] {
+  return Array.isArray(x) ? x.map(f).filter((v): v is T => v !== null) : [];
 }
+const FREQS: Frequency[] = ['weekly', 'biweekly', 'monthly', 'yearly'];
 
-// Bank sync is only wired up for the web/PWA build.
-export async function applySync(
-  _upserts: import('./types').SyncTxn[],
-  _removedIds: string[]
-): Promise<{ added: number; updated: number; removed: number }> {
-  throw new Error('Bank sync is only available in the web app.');
-}
+/** Turns untrusted JSON into valid AppData, dropping anything malformed. */
+export function sanitize(raw: any): AppData {
+  const d = emptyData();
+  if (!raw || typeof raw !== 'object') return d;
+  d.txns = list(raw.txns, (t): Txn | null =>
+    t && L.isDateStr(t.date) && isStr(t.description) && isNum(t.amount) && isStr(t.category)
+      ? { id: 0, date: t.date, description: t.description, amount: t.amount, category: t.category, ...(isStr(t.plaidId) ? { plaidId: t.plaidId } : {}) }
+      : null
+  ).map((t, i) => ({ ...t, id: i + 1 }));
+  d.nextId = d.txns.length + 1;
+  if (raw.version !== 2) return d; // old files only carried transactions
 
-let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
-
-function db() {
-  if (!dbPromise) {
-    dbPromise = (async () => {
-      const d = await SQLite.openDatabaseAsync('budget.db');
-      await d.execAsync(`
-        CREATE TABLE IF NOT EXISTS transactions (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          date TEXT NOT NULL,
-          description TEXT NOT NULL,
-          amount REAL NOT NULL,
-          category TEXT NOT NULL,
-          UNIQUE(date, description, amount)
-        );
-        CREATE TABLE IF NOT EXISTS budgets (
-          category TEXT PRIMARY KEY,
-          limit_amt REAL NOT NULL
-        );
-      `);
-      return d;
-    })();
+  d.otterName = isStr(raw.otterName) && raw.otterName.trim() ? raw.otterName.trim().slice(0, 20) : 'Otto';
+  d.onboarded = raw.onboarded === true;
+  const i = raw.income;
+  if (i && isStr(i.name) && isNum(i.amount) && i.amount > 0 && ['weekly', 'biweekly', 'monthly'].includes(i.frequency) && L.isDateStr(i.nextDate) && L.isDateStr(i.anchor)) {
+    d.income = { name: i.name, amount: i.amount, frequency: i.frequency, nextDate: i.nextDate, anchor: i.anchor };
   }
-  return dbPromise;
+  d.envelopes = list(raw.envelopes, (e): Envelope | null =>
+    e && isStr(e.id) && isStr(e.name) && isStr(e.emoji) && isStr(e.color) && L.isDateStr(e.createdOn)
+      ? { id: e.id, name: e.name, emoji: e.emoji, color: e.color, createdOn: e.createdOn }
+      : null
+  );
+  d.bills = list(raw.bills, (b): Bill | null =>
+    b && isStr(b.id) && isStr(b.name) && isStr(b.emoji) && isNum(b.amount) && FREQS.includes(b.frequency) && L.isDateStr(b.nextDate) && L.isDateStr(b.anchor)
+      ? { id: b.id, name: b.name, emoji: b.emoji, amount: b.amount, frequency: b.frequency, nextDate: b.nextDate, anchor: b.anchor }
+      : null
+  );
+  d.goals = list(raw.goals, (g): Goal | null =>
+    g && isStr(g.id) && isStr(g.name) && isStr(g.emoji) && isNum(g.target) && L.isDateStr(g.deadline) && L.isDateStr(g.createdOn)
+      ? { id: g.id, name: g.name, emoji: g.emoji, target: g.target, deadline: g.deadline, createdOn: g.createdOn, bonusPaid: g.bonusPaid === true }
+      : null
+  );
+  d.ledger = list(raw.ledger, (e): LedgerEntry | null =>
+    e && isStr(e.id) && L.isDateStr(e.date) && ['start', 'income', 'envelope', 'bill', 'goal'].includes(e.kind) && isNum(e.amount)
+      ? { id: e.id, date: e.date, kind: e.kind, amount: e.amount, ...(isStr(e.ref) ? { ref: e.ref } : {}), ...(isStr(e.note) ? { note: e.note } : {}) }
+      : null
+  );
+  d.contributedTotal = isNum(raw.contributedTotal) ? Math.max(0, raw.contributedTotal) : 0;
+  d.bonusPearls = isNum(raw.bonusPearls) ? Math.max(0, Math.floor(raw.bonusPearls)) : 0;
+  d.pearlsSpent = isNum(raw.pearlsSpent) ? Math.max(0, Math.floor(raw.pearlsSpent)) : 0;
+  d.ownedDecor = list(raw.ownedDecor, (x): string | null => (isStr(x) ? x : null));
+  const slots = Array.isArray(raw.slots) ? raw.slots : [];
+  d.slots = Array.from({ length: SLOT_COUNT }, (_, k) => (isStr(slots[k]) && d.ownedDecor.includes(slots[k]) ? slots[k] : null));
+  return d;
 }
 
-export async function addTransactions(rows: Omit<Txn, 'id'>[]): Promise<number> {
-  const d = await db();
-  let added = 0;
-  await d.withTransactionAsync(async () => {
-    for (const r of rows) {
-      const res = await d.runAsync(
-        'INSERT OR IGNORE INTO transactions (date, description, amount, category) VALUES (?, ?, ?, ?)',
-        r.date,
-        r.description,
-        r.amount,
-        r.category
-      );
-      added += res.changes;
-    }
+// ---------- the store ----------
+
+const storage: Storage | null = (() => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+})();
+
+function load(): AppData {
+  try {
+    const text = storage?.getItem(KEY);
+    if (!text) return emptyData();
+    const raw = JSON.parse(text);
+    if (raw?.version !== 2 && !storage?.getItem(PRE_V2_COPY)) storage?.setItem(PRE_V2_COPY, text); // safety copy before migrating
+    return sanitize(raw);
+  } catch {
+    return emptyData();
+  }
+}
+
+let data: AppData = load();
+if (data.version === 2) {
+  try {
+    const raw = storage?.getItem(KEY);
+    if (raw && JSON.parse(raw).version !== 2) storage?.setItem(KEY, JSON.stringify(data)); // finish the migration
+  } catch {
+    // ignore
+  }
+}
+const listeners = new Set<() => void>();
+
+function set(next: AppData) {
+  if (next === data) return;
+  data = next;
+  try {
+    storage?.setItem(KEY, JSON.stringify(data));
+  } catch (e) {
+    console.error('Could not save', e);
+  }
+  listeners.forEach((l) => l());
+}
+
+export const getData = () => data;
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+export const useData = (): AppData => useSyncExternalStore(subscribe, getData, getData);
+
+export type Ok = { ok: true } | { ok: false; error: string };
+const apply = (r: L.Result): Ok => {
+  if (r.ok) set(r.data);
+  return r.ok ? { ok: true } : r;
+};
+const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+const today = () => L.todayStr();
+
+// ---------- getting started ----------
+
+export function completeOnboarding(p: {
+  otterName: string;
+  startingShells: number;
+  income: { name: string; amount: number; frequency: IncomeFrequency; nextDate: string } | null;
+  envelopeNames: string[];
+}): Ok {
+  const t = today();
+  if (p.income && !(p.income.amount > 0)) return { ok: false, error: 'Enter your paycheck amount.' };
+  if (p.income && !L.isDateStr(p.income.nextDate)) return { ok: false, error: 'Pick your next payday.' };
+  if (p.income && p.income.nextDate < t) return { ok: false, error: 'Pick today or a future payday.' };
+  const envelopes: Envelope[] = STARTER_ENVELOPES.filter((e) => p.envelopeNames.includes(e.name)).map((e) => ({ id: uid('e'), ...e, createdOn: t }));
+  const ledger: LedgerEntry[] = p.startingShells > 0 ? [{ id: uid('s'), date: t, kind: 'start', amount: L.round2(p.startingShells), note: 'Starting shells' }] : [];
+  set({
+    ...data,
+    onboarded: true,
+    otterName: p.otterName.trim().slice(0, 20) || 'Otto',
+    income: p.income ? { ...p.income, name: p.income.name.trim() || 'Work', anchor: p.income.nextDate } : null,
+    envelopes,
+    ledger,
   });
+  return { ok: true };
+}
+
+export function setOtterName(name: string) {
+  set({ ...data, otterName: name.trim().slice(0, 20) || 'Otto' });
+}
+
+/** Pay paychecks and collect bills that came due. Returns what happened so the app can celebrate. */
+export function processToday(): L.DueResult {
+  const r = L.processDue(data, today());
+  set(r.data);
+  return r;
+}
+
+// ---------- income ----------
+
+export function saveIncome(p: { name: string; amount: number; frequency: IncomeFrequency; nextDate: string } | null): Ok {
+  if (!p) {
+    set({ ...data, income: null });
+    return { ok: true };
+  }
+  if (!(p.amount > 0)) return { ok: false, error: 'Enter your paycheck amount.' };
+  if (!L.isDateStr(p.nextDate)) return { ok: false, error: 'Pick your next payday.' };
+  const same = data.income && data.income.nextDate === p.nextDate;
+  if (!same && p.nextDate < today()) return { ok: false, error: 'Pick today or a future payday.' };
+  set({ ...data, income: { name: p.name.trim() || 'Work', amount: L.round2(p.amount), frequency: p.frequency, nextDate: p.nextDate, anchor: same ? data.income!.anchor : p.nextDate } });
+  return { ok: true };
+}
+
+// ---------- envelopes ----------
+
+export function addEnvelope(p: { name: string; emoji: string; color: string }): Ok {
+  const problem = L.checkEnvelopeName(data, p.name);
+  if (problem) return { ok: false, error: problem };
+  set({ ...data, envelopes: [...data.envelopes, { id: uid('e'), name: p.name.trim(), emoji: p.emoji, color: p.color, createdOn: today() }] });
+  return { ok: true };
+}
+export const updateEnvelope = (id: string, patch: Partial<Pick<Envelope, 'name' | 'emoji' | 'color'>>): Ok => apply(L.renameEnvelope(data, id, patch));
+export const allocateToEnvelope = (id: string, amount: number): Ok => apply(L.allocate(data, id, amount, today()));
+export function removeEnvelope(id: string) {
+  set(L.closeEnvelope(data, id, today()));
+}
+
+// ---------- the whale's bills ----------
+
+export function saveBill(p: { id?: string; name: string; emoji: string; amount: number; frequency: Frequency; nextDate: string }): Ok {
+  if (!p.name.trim()) return { ok: false, error: 'Give the bill a name.' };
+  if (!(p.amount > 0)) return { ok: false, error: 'Enter the amount.' };
+  if (!L.isDateStr(p.nextDate)) return { ok: false, error: 'Pick the next date the whale comes.' };
+  const existing = p.id ? data.bills.find((b) => b.id === p.id) : undefined;
+  if (p.id && !existing) return { ok: false, error: 'That bill is gone.' };
+  const moved = !existing || existing.nextDate !== p.nextDate;
+  if (moved && p.nextDate < today()) return { ok: false, error: 'Pick today or a future date.' };
+  const bill: Bill = {
+    id: existing?.id ?? uid('b'),
+    name: p.name.trim(),
+    emoji: p.emoji,
+    amount: L.round2(p.amount),
+    frequency: p.frequency,
+    nextDate: p.nextDate,
+    anchor: moved ? p.nextDate : existing!.anchor,
+  };
+  set({ ...data, bills: existing ? data.bills.map((b) => (b.id === bill.id ? bill : b)) : [...data.bills, bill] });
+  return { ok: true };
+}
+export function removeBill(id: string) {
+  set({ ...data, bills: data.bills.filter((b) => b.id !== id) });
+}
+
+// ---------- goals ----------
+
+export function saveGoal(p: { id?: string; name: string; emoji: string; target: number; deadline: string }): Ok {
+  if (!p.name.trim()) return { ok: false, error: 'Give the goal a name.' };
+  if (!(p.target > 0)) return { ok: false, error: 'Enter how much you want to save.' };
+  if (!L.isDateStr(p.deadline)) return { ok: false, error: 'Pick a finish date.' };
+  const existing = p.id ? data.goals.find((g) => g.id === p.id) : undefined;
+  if (p.id && !existing) return { ok: false, error: 'That goal is gone.' };
+  if ((!existing || existing.deadline !== p.deadline) && p.deadline <= today()) return { ok: false, error: 'Pick a finish date after today.' };
+  const goal: Goal = {
+    id: existing?.id ?? uid('g'),
+    name: p.name.trim(),
+    emoji: p.emoji,
+    target: L.round2(p.target),
+    deadline: p.deadline,
+    createdOn: existing?.createdOn ?? today(),
+    bonusPaid: existing?.bonusPaid ?? false,
+  };
+  set({ ...data, goals: existing ? data.goals.map((g) => (g.id === goal.id ? goal : g)) : [...data.goals, goal] });
+  return { ok: true };
+}
+export function contributeToGoal(id: string, amount: number): Ok & { completed?: boolean } {
+  const r = L.contribute(data, id, amount, today());
+  const res = apply(r);
+  return r.ok ? { ...res, completed: r.extra?.completed === true } : res;
+}
+export function removeGoal(id: string) {
+  set(L.closeGoal(data, id, today()));
+}
+
+// ---------- decorations ----------
+
+export const buyDecorItem = (id: string, cost: number): Ok => apply(L.buyDecor(data, id, cost));
+export function placeDecorItem(slot: number, id: string | null) {
+  set(L.placeDecor(data, slot, id));
+}
+
+// ---------- transactions ----------
+
+export function setCategory(id: number, category: string) {
+  set({ ...data, txns: data.txns.map((t) => (t.id === id ? { ...t, category } : t)) });
+}
+
+/** CSV import. Rows with the same date, description and amount are treated as the same purchase. */
+export async function addTransactions(rows: Omit<Txn, 'id'>[]): Promise<number> {
+  const seen = new Set(data.txns.map((t) => `${t.date}|${t.description}|${t.amount}`));
+  const txns = data.txns.slice();
+  let nextId = data.nextId;
+  let added = 0;
+  for (const r of rows) {
+    const k = `${r.date}|${r.description}|${r.amount}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    txns.push({ ...r, id: nextId++ });
+    added++;
+  }
+  set({ ...data, txns, nextId });
   return added;
 }
 
-export async function listTransactions(month: string): Promise<Txn[]> {
-  const d = await db();
-  return d.getAllAsync<Txn>(
-    'SELECT * FROM transactions WHERE substr(date, 1, 7) = ? ORDER BY date DESC, id DESC',
-    month
-  );
-}
-
-export async function setCategory(id: number, category: string) {
-  const d = await db();
-  await d.runAsync('UPDATE transactions SET category = ? WHERE id = ?', category, id);
-}
-
-export async function getBudgets(): Promise<Record<string, number>> {
-  const d = await db();
-  const rows = await d.getAllAsync<{ category: string; limit_amt: number }>(
-    'SELECT category, limit_amt FROM budgets'
-  );
-  return Object.fromEntries(rows.map((r) => [r.category, r.limit_amt]));
-}
-
-export async function setBudget(category: string, limit: number) {
-  const d = await db();
-  if (limit <= 0) {
-    await d.runAsync('DELETE FROM budgets WHERE category = ?', category);
-  } else {
-    await d.runAsync(
-      'INSERT INTO budgets (category, limit_amt) VALUES (?, ?) ON CONFLICT(category) DO UPDATE SET limit_amt = excluded.limit_amt',
-      category,
-      limit
-    );
+/** Bank sync: insert or update by plaidId, and delete what the bank removed. */
+export async function applySync(upserts: SyncTxn[], removedIds: string[]): Promise<{ added: number; updated: number; removed: number }> {
+  const txns = data.txns.map((t) => ({ ...t }));
+  const byPlaid = new Map(txns.filter((t) => t.plaidId).map((t) => [t.plaidId as string, t]));
+  let nextId = data.nextId;
+  let added = 0;
+  let updated = 0;
+  for (const u of upserts) {
+    const existing = byPlaid.get(u.plaidId);
+    if (existing) {
+      // Keep the category you may have changed by hand.
+      existing.date = u.date;
+      existing.description = u.description;
+      existing.amount = u.amount;
+      updated++;
+    } else {
+      const t: Txn = { ...u, id: nextId++ };
+      txns.push(t);
+      byPlaid.set(u.plaidId, t);
+      added++;
+    }
   }
+  const gone = new Set(removedIds);
+  const kept = txns.filter((t) => !(t.plaidId && gone.has(t.plaidId)));
+  set({ ...data, txns: kept, nextId });
+  return { added, updated, removed: txns.length - kept.length };
+}
+
+// ---------- backup and reset ----------
+
+export async function exportData(): Promise<string> {
+  return JSON.stringify({ app: 'budget', exportedAt: new Date().toISOString(), ...data }, null, 2);
+}
+
+/** Restores a backup. An older backup (transactions only) keeps your envelopes, bills and goals. */
+export async function importData(json: string): Promise<number> {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    throw new Error('That file is not a valid backup.');
+  }
+  if (!parsed || parsed.app !== 'budget' || !Array.isArray(parsed.txns)) throw new Error('That file is not a Budget backup.');
+  const bad = parsed.txns.some((t: any) => !(t && L.isDateStr(t.date) && isStr(t.description) && isNum(t.amount) && isStr(t.category)));
+  if (bad) throw new Error('The backup has a damaged transaction, so nothing was restored.');
+  const incoming = sanitize(parsed);
+  set(parsed.version === 2 ? incoming : { ...data, txns: incoming.txns, nextId: incoming.nextId });
+  return incoming.txns.length;
 }
 
 export async function wipeAll() {
-  const d = await db();
-  await d.execAsync('DELETE FROM transactions; DELETE FROM budgets;');
+  set(emptyData());
 }

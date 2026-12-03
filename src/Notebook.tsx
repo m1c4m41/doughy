@@ -1,0 +1,124 @@
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import Svg, { Circle, G } from 'react-native-svg';
+import { setCategory, useData } from './db';
+import { Btn, Card, Chip, Sheet, T } from './kit';
+import { distribution, fmtMoney, monthOf, shiftMonth, todayStr } from './logic';
+import { C } from './theme';
+import { SPECIAL_CATEGORIES } from './types';
+
+const SPECIAL_COLOR: Record<string, string> = { Bills: C.skyDeep, Income: C.mintDeep, Other: '#C9CBE0' };
+const FALLBACK = ['#FFB3C6', '#BDE8CF', '#FFD3B5', '#D5CBF5', '#B9D6F2', '#FFEFA8', '#C6EEF2', '#F6C6E3'];
+const monthLabel = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+function Donut({ slices, total }: { slices: { color: string; pct: number }[]; total: number }) {
+  const r = 70;
+  const circ = 2 * Math.PI * r;
+  let offset = 0;
+  return (
+    <View style={{ width: 190, height: 190, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={190} height={190} viewBox="0 0 190 190">
+        <G transform="rotate(-90 95 95)">
+          <Circle cx={95} cy={95} r={r} stroke="#EDF1F7" strokeWidth={26} fill="none" />
+          {slices.map((s, i) => {
+            const len = Math.max(0, s.pct * circ - (slices.length > 1 ? 2 : 0));
+            const el = (
+              <Circle key={i} cx={95} cy={95} r={r} stroke={s.color} strokeWidth={26} fill="none" strokeDasharray={`${len} ${circ - len}`} strokeDashoffset={-offset} />
+            );
+            offset += s.pct * circ;
+            return el;
+          })}
+        </G>
+      </Svg>
+      <View style={{ position: 'absolute', alignItems: 'center' }}>
+        <T v="tiny">Spent</T>
+        <T v="title" style={{ fontSize: 22 }}>{fmtMoney(total)}</T>
+      </View>
+    </View>
+  );
+}
+
+export default function Notebook() {
+  const data = useData();
+  const [month, setMonth] = useState(monthOf(todayStr()));
+  const [pick, setPick] = useState<number | null>(null);
+
+  const colorOf = useMemo(() => {
+    const m = new Map<string, string>();
+    data.envelopes.forEach((e) => m.set(e.name, e.color));
+    return (cat: string, i = 0) => SPECIAL_COLOR[cat] ?? m.get(cat) ?? FALLBACK[i % FALLBACK.length];
+  }, [data.envelopes]);
+
+  const { slices, total } = distribution(data.txns, month);
+  const list = data.txns.filter((t) => monthOf(t.date) === month).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
+  const cats = [...data.envelopes.map((e) => e.name), ...SPECIAL_CATEGORIES];
+  const picked = data.txns.find((t) => t.id === pick);
+
+  let lastDate = '';
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 110 }}>
+      <T v="title">Notebook 📒</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Btn small tone="soft" label="‹" onPress={() => setMonth(shiftMonth(month, -1))} />
+        <T v="h2">{monthLabel(month)}</T>
+        <Btn small tone="soft" label="›" onPress={() => setMonth(shiftMonth(month, 1))} />
+      </View>
+
+      <Card style={{ alignItems: 'center' }}>
+        <T v="h2" style={{ alignSelf: 'flex-start' }}>Where the shells went</T>
+        {slices.length === 0 ? (
+          <T v="small" style={{ paddingVertical: 24 }}>No spending this month yet.</T>
+        ) : (
+          <>
+            <Donut total={total} slices={slices.map((s, i) => ({ color: colorOf(s.category, i), pct: s.pct }))} />
+            <View style={{ width: '100%', gap: 8 }}>
+              {slices.map((s, i) => (
+                <View key={s.category} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: colorOf(s.category, i) }} />
+                  <T v="body" style={{ flex: 1 }}>{s.category}</T>
+                  <T v="small">{Math.round(s.pct * 100)}%</T>
+                  <T v="body" style={{ fontWeight: '700', minWidth: 70, textAlign: 'right' }}>{fmtMoney(s.total)}</T>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+      </Card>
+
+      <Card style={{ backgroundColor: '#FFFDF4', gap: 0, padding: 0, overflow: 'hidden' }}>
+        <View style={{ padding: 14 }}>
+          <T v="h2">Transactions</T>
+          <T v="tiny">Tap one to change its category</T>
+        </View>
+        {list.length === 0 ? <T v="small" style={{ padding: 14, paddingTop: 0 }}>Nothing here. Connect your bank or import a CSV from settings.</T> : null}
+        {list.map((t) => {
+          const head = t.date !== lastDate;
+          lastDate = t.date;
+          return (
+            <View key={t.id}>
+              {head ? <T v="tiny" style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4, fontWeight: '800' }}>{t.date}</T> : null}
+              <Pressable onPress={() => setPick(t.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#F1EBD8' }}>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <T v="body" numberOfLines={1}>{t.description}</T>
+                  <View style={{ flexDirection: 'row' }}>
+                    <Chip label={t.category} color={colorOf(t.category)} />
+                  </View>
+                </View>
+                <T v="body" style={{ fontWeight: '700', color: t.amount > 0 ? '#4FAE82' : C.ink }}>{t.amount > 0 ? '+' : ''}{fmtMoney(t.amount)}</T>
+              </Pressable>
+            </View>
+          );
+        })}
+      </Card>
+
+      <Sheet visible={picked !== undefined} onClose={() => setPick(null)} title="Pick a category">
+        {picked ? <T v="small">{picked.description} · {fmtMoney(picked.amount)}</T> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {cats.map((c) => (
+            <Chip key={c} label={c} color={colorOf(c)} selected={picked?.category === c} onPress={() => { setCategory(picked!.id, c); setPick(null); }} />
+          ))}
+        </View>
+      </Sheet>
+    </ScrollView>
+  );
+}
