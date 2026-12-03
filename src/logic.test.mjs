@@ -282,3 +282,17 @@ test('whale uses set-aside shells first, and deleting a bill returns them', () =
   assert.equal(L.pouch(kept), 1000);
   assert.equal(kept.bills.length, 0);
 });
+
+test('filling a whale bill pays a one-time pearl bonus per visit', async () => {
+  const L = await import('./logic.ts');
+  const base = { ledger: [{ id: 'i', date: '2026-01-01', kind: 'income', amount: 500 }], bills: [{ id: 'b1', name: 'Rent', emoji: '🏠', amount: 100, frequency: 'monthly', nextDate: '2026-02-01', anchor: '2026-02-01' }], bonusPearls: 0, goals: [], envelopes: [], txns: [], contributedTotal: 0 };
+  let r = L.reserveForBill(base, 'b1', 60, '2026-01-05');
+  assert.equal(r.extra.filled, false);
+  r = L.reserveForBill(r.data, 'b1', 40, '2026-01-06');
+  assert.equal(r.extra.filled, true);
+  assert.equal(r.data.bonusPearls, L.BILL_BONUS_PEARLS);
+  r = L.reserveForBill(r.data, 'b1', -10, '2026-01-07');
+  r = L.reserveForBill(r.data, 'b1', 10, '2026-01-08');
+  assert.equal(r.extra.filled, false);
+  assert.equal(r.data.bonusPearls, L.BILL_BONUS_PEARLS);
+});

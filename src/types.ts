@@ -40,6 +40,7 @@ export type Bill = {
   frequency: Frequency;
   nextDate: string;
   anchor: string;
+  bonusFor?: string; // the visit date whose pearl bonus was already paid
 };
 
 /** A savings goal with a deadline. */

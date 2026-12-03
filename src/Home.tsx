@@ -5,6 +5,7 @@ import Svg, { Ellipse, G } from 'react-native-svg';
 import { DecorIcon, Otter, Pearl, SCENE_H, SCENE_W, SceneBackdrop, Shell, decorById, sandScale } from './art';
 import { Ambient, Floaty } from './Ambient';
 import DecorSheet from './Decor';
+import { notify } from './ui';
 import { adjustPouch, allocateToEnvelope, contributeToGoal, movePlacedItem, placeDecorItem, removePlacedItem, reserveForWhale, useData } from './db';
 import { Bar, Btn, Card, EmojiBadge, ErrorText, Field, Sheet, T, parseMoney } from './kit';
 import { bagCount, billReserved, clampSpot, daysBetween, envelopeBalance, fmtMoney, goalPlan, goalSaved, pearlsAvailable, pouch, todayStr, upcomingVisits } from './logic';
@@ -129,6 +130,8 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
     setHandOut(false);
     setAmt('');
     setErr('');
+    if ('completed' in r && r.completed) notify('Goal reached! 🎉', 'The otter earned 10 bonus pearls. Visit the shop to decorate!');
+    if ('filled' in r && r.filled) notify('Whale bill covered! 🐋', 'It is fully set aside. The otter earned bonus pearls.');
   };
 
   return (

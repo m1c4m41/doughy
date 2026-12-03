@@ -4,6 +4,7 @@ import { MAX_PLACED, SAND, isFriend } from './types.ts';
 
 export const SHELLS_PER_PEARL = 5;
 export const GOAL_BONUS_PEARLS = 10;
+export const BILL_BONUS_PEARLS = 3; // for setting aside a whale bill in full, once per visit
 const EPS = 0.005;
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -295,7 +296,13 @@ export function reserveForBill(data: AppData, billId: string, amount: number, to
   if (amount > 0 && amount > pouch(data) + EPS) return { ok: false, error: 'Not enough shells in the pouch.' };
   if (amount < 0 && -amount > billReserved(data, billId) + EPS) return { ok: false, error: "That's more than is set aside." };
   const entry = { id: newId('rsv', data), date: today, kind: 'reserve' as const, ref: billId, amount: -amount, note: bill.name };
-  return { ok: true, data: { ...data, ledger: [...data.ledger, entry] } };
+  let next: AppData = { ...data, ledger: [...data.ledger, entry] };
+  let filled = false;
+  if (amount > 0 && bill.bonusFor !== bill.nextDate && billReserved(next, billId) + EPS >= bill.amount) {
+    filled = true;
+    next = { ...next, bonusPearls: next.bonusPearls + BILL_BONUS_PEARLS, bills: next.bills.map((b) => (b.id === billId ? { ...b, bonusFor: b.nextDate } : b)) };
+  }
+  return { ok: true, data: next, extra: { filled } };
 }
 
 /** Deleting a bill gives its set-aside shells back to the pouch. */
