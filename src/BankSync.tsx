@@ -5,6 +5,7 @@ import { connectBank, getConfig, linkedCount, saveConfig, syncAll } from './plai
 export default function BankSync({ onChanged }: { onChanged: () => void }) {
   const [url, setUrl] = useState(getConfig().url);
   const [key, setKey] = useState(getConfig().key);
+  const [showKey, setShowKey] = useState(false);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [linked, setLinked] = useState(linkedCount());
@@ -42,12 +43,18 @@ export default function BankSync({ onChanged }: { onChanged: () => void }) {
       <TextInput
         style={styles.input}
         placeholder="Sync key"
-        secureTextEntry
+        secureTextEntry={!showKey}
         autoCapitalize="none"
         autoCorrect={false}
+        autoComplete="off"
         value={key}
         onChangeText={setKey}
       />
+      <Pressable onPress={() => setShowKey(!showKey)}>
+        <Text style={styles.link}>
+          {showKey ? 'Hide key' : 'Show key'} · {key.trim().length} characters (a key from the openssl command is 48)
+        </Text>
+      </Pressable>
       <Pressable style={[styles.button, busy && styles.disabled]} onPress={() => run(connectBank)}>
         <Text style={styles.buttonText}>Connect a bank</Text>
       </Pressable>
@@ -66,6 +73,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#fff', borderRadius: 12, padding: 14, gap: 8, marginTop: 16 },
   bold: { fontWeight: '600' },
   muted: { color: '#6b7280' },
+  link: { color: '#2f6fed', fontSize: 13 },
   input: { borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 8 },
   button: { backgroundColor: '#2f6fed', borderRadius: 10, padding: 14, alignItems: 'center' },
   secondary: { backgroundColor: '#475569' },
