@@ -5,7 +5,7 @@ import Svg, { G } from 'react-native-svg';
 import { Otter, Pearl, SCENE_H, SCENE_W, SLOT_POS, SceneBackdrop, Shell, decorById } from './art';
 import { Ambient, Floaty } from './Ambient';
 import DecorSheet from './Decor';
-import { adjustPouch, allocateToEnvelope, useData } from './db';
+import { adjustPouch, allocateToEnvelope, contributeToGoal, reserveForWhale, useData } from './db';
 import { Bar, Btn, Card, EmojiBadge, ErrorText, Field, Sheet, T, parseMoney } from './kit';
 import { billReserved, daysBetween, envelopeBalance, fmtMoney, goalPlan, goalSaved, pearlsAvailable, pearlsEarned, pouch, todayStr, upcomingVisits } from './logic';
 import { C } from './theme';
@@ -84,9 +84,10 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
 
   const give = () => {
     const n = parseMoney(amt);
-    const id = envId || data.envelopes[0]?.id;
-    if (!id) return setErr('Make an envelope first.');
-    const r = allocateToEnvelope(id, n);
+    const key = envId || (data.envelopes[0] ? `e:${data.envelopes[0].id}` : data.bills[0] ? `b:${data.bills[0].id}` : data.goals[0] ? `g:${data.goals[0].id}` : '');
+    if (!key) return setErr('Make an envelope, bill or goal first.');
+    const id = key.slice(2);
+    const r = key[0] === 'e' ? allocateToEnvelope(id, n) : key[0] === 'b' ? reserveForWhale(id, n) : contributeToGoal(id, n);
     if (!r.ok) return setErr(r.error);
     setHandOut(false);
     setAmt('');
@@ -120,7 +121,7 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
           <T v="small">shells in {data.otterName}'s pouch · 1 shell = $1</T>
         </View>
         <Btn small tone="soft" label="Edit" onPress={() => { setErr(''); setFixAmt(String(free)); setFix(true); }} />
-        <Btn small label="Hand out" disabled={data.envelopes.length === 0 || free <= 0} onPress={() => { setErr(''); setHandOut(true); }} />
+        <Btn small label="Hand out" disabled={data.envelopes.length + data.bills.length + data.goals.length === 0 || free <= 0} onPress={() => { setErr(''); setHandOut(true); }} />
       </Card>
 
       <Card>
@@ -204,19 +205,31 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
         <Btn label="Save" onPress={() => { const r = adjustPouch(parseMoney(fixAmt)); if (!r.ok) return setErr(r.error); setFix(false); }} />
       </Sheet>
       <Sheet visible={handOut} onClose={() => setHandOut(false)} title="Hand out shells">
-        <T v="small">Pouch: {fmtMoney(free)}. Choose an envelope and how many shells to put in.</T>
-        <View style={{ gap: 8 }}>
-          {data.envelopes.map((e) => {
-            const on = (envId || data.envelopes[0]?.id) === e.id;
+        <T v="small">Pouch: {fmtMoney(free)}. Choose where the shells go.</T>
+        {(() => {
+          const first = data.envelopes[0] ? `e:${data.envelopes[0].id}` : data.bills[0] ? `b:${data.bills[0].id}` : data.goals[0] ? `g:${data.goals[0].id}` : '';
+          const cur = envId || first;
+          const row = (key: string, emoji: string, name: string, note: string, color: string) => {
+            const on = cur === key;
             return (
-              <Pressable key={e.id} onPress={() => setEnvId(e.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 16, backgroundColor: on ? e.color : '#F2F6FB' }}>
-                <T v="body" style={{ fontSize: 20 }}>{e.emoji}</T>
-                <T v="body" style={{ flex: 1, fontWeight: on ? '800' : '400' }}>{e.name}</T>
-                <T v="small">{fmtMoney(envelopeBalance(data, e))}</T>
+              <Pressable key={key} onPress={() => setEnvId(key)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 16, backgroundColor: on ? color : '#F2F6FB' }}>
+                <T v="body" style={{ fontSize: 20 }}>{emoji}</T>
+                <T v="body" style={{ flex: 1, fontWeight: on ? '800' : '400' }}>{name}</T>
+                <T v="small">{note}</T>
               </Pressable>
             );
-          })}
-        </View>
+          };
+          return (
+            <View style={{ gap: 8 }}>
+              {data.envelopes.length ? <T v="tiny">Envelopes</T> : null}
+              {data.envelopes.map((e) => row(`e:${e.id}`, e.emoji, e.name, fmtMoney(envelopeBalance(data, e)), e.color))}
+              {data.bills.length ? <T v="tiny">The whale</T> : null}
+              {data.bills.map((b) => row(`b:${b.id}`, b.emoji, b.name, `${fmtMoney(billReserved(data, b.id))} of ${fmtMoney(b.amount)}`, C.sky))}
+              {data.goals.length ? <T v="tiny">Saving up</T> : null}
+              {data.goals.map((g) => row(`g:${g.id}`, g.emoji, g.name, `${fmtMoney(goalSaved(data, g.id))} of ${fmtMoney(g.target)}`, C.lilac))}
+            </View>
+          );
+        })()}
         <Field label="Shells" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="25" />
         <ErrorText>{err}</ErrorText>
         <Btn label="Give shells" onPress={give} />

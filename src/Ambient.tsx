@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { FishArt, JellyArt, TurtleArt, Whale } from './art';
 import { useData } from './db';
 import { FRIENDS } from './friends';
+import { todayStr } from './logic';
 
 const CSS = `
 @keyframes dg-r { from { transform: translateX(-24%); } to { transform: translateX(124%); } }
@@ -16,6 +17,7 @@ const CSS = `
 @keyframes dg-sway { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
 @keyframes dg-twinkle { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
 @keyframes dg-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes dg-drift { 0% { transform: translate(-10px, 6px) rotate(-1.5deg); } 33% { transform: translate(60px, -14px) rotate(1deg); } 66% { transform: translate(110px, 8px) rotate(-.5deg); } 100% { transform: translate(-10px, 6px) rotate(-1.5deg); } }
 @keyframes dg-otter { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-9px) rotate(1.5deg); } }
 `;
 
@@ -80,6 +82,8 @@ export function Ambient() {
   useStyles();
   const data = useData();
   if (Platform.OS !== 'web') return null;
+  const t = todayStr();
+  const whaleDay = data.bills.some((b) => b.nextDate <= t) || data.ledger.some((l) => l.kind === 'bill' && l.date === t);
   const fish = (i: number, w: number) => (
     <Svg width={w} height={(w * 40) / 64} viewBox="0 0 64 40">
       <FishArt {...FISH[i % FISH.length]} />
@@ -87,12 +91,10 @@ export function Ambient() {
   );
   return (
     <>
-      {/* a slow, far-off whale */}
-      <Swimmer top="6%" dir="r" dur={90} delay={20} size={190}>
-        <div style={{ opacity: 0.28 }}>
-          <Whale size={190} />
-        </div>
-      </Swimmer>
+      {/* on whale day the whale floats about in the background */}
+      {whaleDay
+        ? box({ left: '8%', top: '5%', width: 230, opacity: 0.4, animation: 'dg-drift 26s ease-in-out infinite' }, <Whale size={230} />)
+        : null}
       {box({ left: 0, top: 0, width: '100%', height: '100%', animation: 'dg-pulse 7s ease-in-out infinite', background: 'radial-gradient(ellipse at 40% -10%, rgba(255,255,255,.28), rgba(255,255,255,0) 60%)' })}
       <Kelp side="left" h="46%" c1="#79D6A6" c2="#5CBF92" delay={0} />
       <Kelp side="right" h="52%" c1="#6FD0B4" c2="#9BE6C4" delay={1.4} />
