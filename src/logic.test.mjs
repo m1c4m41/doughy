@@ -260,3 +260,21 @@ test('thrift pearls follow spending live and spent pearls are safe', () => {
   assert.equal(L.thriftTotal(L.syncThrift(spent, '2026-12-04').data), 5);
   assert.equal(L.syncThrift({ ...base, txns: [] }, '2026-12-03').award, null);
 });
+
+test('whale uses set-aside shells first, and deleting a bill returns them', () => {
+  let d = { ...base(), ledger: [{ id: 's', date: '2026-12-01', kind: 'start', amount: 1000 }], bills: [{ id: 'b1', name: 'Rent', emoji: '🏠', amount: 600, frequency: 'monthly', nextDate: '2026-12-10', anchor: '2026-12-10' }] };
+  let r = L.reserveForBill(d, 'b1', 400, '2026-12-02');
+  assert.equal(r.ok, true);
+  d = r.data;
+  assert.equal(L.pouch(d), 600);
+  assert.equal(L.billReserved(d, 'b1'), 400);
+  assert.equal(L.reserveForBill(d, 'b1', 5000, '2026-12-02').ok, false);
+  assert.equal(L.reserveForBill(d, 'b1', -500, '2026-12-02').ok, false);
+  const due = L.processDue(d, '2026-12-10');
+  assert.equal(due.visits[0].fromReserve, 400);
+  assert.equal(L.pouch(due.data), 400);
+  assert.equal(L.billReserved(due.data, 'b1'), 0);
+  const kept = L.closeBill(d, 'b1', '2026-12-03');
+  assert.equal(L.pouch(kept), 1000);
+  assert.equal(kept.bills.length, 0);
+});

@@ -93,6 +93,11 @@ export function envelopeBalance(data: AppData, env: Envelope): number {
   return round2(envelopeAllocated(data, env.id) - envelopeSpent(data, env));
 }
 
+/** Shells set aside for a bill so the whale's visit does not catch the pouch short. */
+export function billReserved(data: AppData, id: string): number {
+  return round2(-data.ledger.filter((e) => e.kind === 'reserve' && e.ref === id).reduce((s, e) => s + e.amount, 0)) + 0;
+}
+
 export function goalSaved(data: AppData, id: string): number {
   return round2(-data.ledger.filter((e) => e.kind === 'goal' && e.ref === id).reduce((s, e) => s + e.amount, 0));
 }
@@ -102,7 +107,7 @@ export const pearlsAvailable = (data: AppData) => pearlsEarned(data) - data.pear
 
 // ---------- income and whale visits ----------
 
-export type Visit = { billId: string; name: string; emoji: string; amount: number; date: string };
+export type Visit = { billId: string; name: string; emoji: string; amount: number; date: string; fromReserve: number };
 export type ThriftAward = { month: string; pearls: number; spent: number; income: number };
 export type DueResult = { data: AppData; incomeTotal: number; incomeCount: number; visits: Visit[]; thrift?: ThriftAward | null };
 
@@ -131,9 +136,15 @@ export function processDue(data: AppData, today: string): DueResult {
   let changed = incomeCount > 0;
   const bills = data.bills.map((b) => {
     let next = b.nextDate;
+    let reserve = billReserved(data, b.id);
     for (let guard = 0; next <= today && guard < 500; guard++) {
+      const used = round2(Math.min(reserve, b.amount));
+      if (used > EPS) {
+        ledger.push({ id: `res-${b.id}-${next}`, date: next, kind: 'reserve', ref: b.id, amount: used, note: `${b.name} set-aside used` });
+        reserve = round2(reserve - used);
+      }
       ledger.push({ id: `bill-${b.id}-${next}`, date: next, kind: 'bill', ref: b.id, amount: -b.amount, note: b.name });
-      visits.push({ billId: b.id, name: b.name, emoji: b.emoji, amount: b.amount, date: next });
+      visits.push({ billId: b.id, name: b.name, emoji: b.emoji, amount: b.amount, date: next, fromReserve: used });
       next = advance(b.frequency, next, b.anchor);
     }
     if (next === b.nextDate) return b;
@@ -273,6 +284,25 @@ export function contribute(data: AppData, goalId: string, amount: number, today:
     };
   }
   return { ok: true, data: next, extra: { completed } };
+}
+
+/** amount > 0 sets shells aside from the pouch for a bill; amount < 0 takes unused ones back. */
+export function reserveForBill(data: AppData, billId: string, amount: number, today: string): Result {
+  const bill = data.bills.find((b) => b.id === billId);
+  if (!bill) return { ok: false, error: 'That bill is gone.' };
+  amount = round2(amount);
+  if (!(Math.abs(amount) > EPS)) return { ok: false, error: 'Enter an amount.' };
+  if (amount > 0 && amount > pouch(data) + EPS) return { ok: false, error: 'Not enough shells in the pouch.' };
+  if (amount < 0 && -amount > billReserved(data, billId) + EPS) return { ok: false, error: "That's more than is set aside." };
+  const entry = { id: newId('rsv', data), date: today, kind: 'reserve' as const, ref: billId, amount: -amount, note: bill.name };
+  return { ok: true, data: { ...data, ledger: [...data.ledger, entry] } };
+}
+
+/** Deleting a bill gives its set-aside shells back to the pouch. */
+export function closeBill(data: AppData, billId: string, today: string): AppData {
+  const back = billReserved(data, billId);
+  const ledger = back > EPS ? [...data.ledger, { id: newId('rsvx', data), date: today, kind: 'reserve' as const, ref: billId, amount: back, note: 'Bill removed' }] : data.ledger;
+  return { ...data, ledger, bills: data.bills.filter((b) => b.id !== billId) };
 }
 
 /** Closing an envelope or goal returns its remaining shells to the pouch. */

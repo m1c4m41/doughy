@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Whale } from './art';
-import { removeBill, saveBill, useData } from './db';
-import { Btn, Card, DateField, EmojiBadge, EmojiPicker, ErrorText, Field, Segmented, Sheet, T, parseMoney } from './kit';
-import { daysBetween, fmtMoney, todayStr, upcomingVisits } from './logic';
+import { removeBill, reserveForWhale, saveBill, useData } from './db';
+import { Bar, Btn, Card, DateField, EmojiBadge, EmojiPicker, ErrorText, Field, Segmented, Sheet, T, parseMoney } from './kit';
+import { billReserved, daysBetween, fmtMoney, pouch, todayStr, upcomingVisits } from './logic';
 import { C } from './theme';
 import type { Frequency } from './types';
 import { confirmDestructive } from './ui';
@@ -26,6 +26,8 @@ export default function WhaleScreen() {
   const [freq, setFreq] = useState<Frequency>('monthly');
   const [date, setDate] = useState(today);
   const [err, setErr] = useState('');
+  const [aside, setAside] = useState<string | null>(null);
+  const [asideAmt, setAsideAmt] = useState('');
 
   const open = (id: string | 'new') => {
     const b = data.bills.find((x) => x.id === id);
@@ -68,11 +70,37 @@ export default function WhaleScreen() {
               </View>
               <Btn small tone="soft" label="Edit" onPress={() => open(b.id)} />
             </View>
+            <Bar pct={billReserved(data, b.id) / b.amount} color={C.skyDeep} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <T v="small" style={{ flex: 1 }}>
+                {fmtMoney(billReserved(data, b.id))} set aside of {fmtMoney(b.amount)}
+              </T>
+              <Btn small tone="mint" label="Set aside shells" onPress={() => { setErr(''); setAsideAmt(''); setAside(b.id); }} />
+            </View>
           </Card>
         );
       })}
       <Btn label="+ Add a recurring bill" onPress={() => open('new')} />
       {upcomingVisits(data, today, 31).length > 0 ? <T v="tiny" style={{ textAlign: 'center' }}>{upcomingVisits(data, today, 31).length} visits in the next 31 days</T> : null}
+
+      <Sheet visible={aside !== null} onClose={() => setAside(null)} title="Set aside for the whale">
+        {(() => {
+          const b = data.bills.find((x) => x.id === aside);
+          if (!b) return null;
+          const need = Math.max(0, b.amount - billReserved(data, b.id));
+          return (
+            <>
+              <T v="small">
+                {b.emoji} {b.name}: {fmtMoney(b.amount)} due {b.nextDate}. Set aside: {fmtMoney(billReserved(data, b.id))}. Pouch: {fmtMoney(pouch(data))}. The whale takes from your set-aside first.
+              </T>
+              <Field label="Shells" value={asideAmt} onChangeText={setAsideAmt} keyboardType="decimal-pad" placeholder={String(need)} />
+              <ErrorText>{err}</ErrorText>
+              <Btn label="Set aside" onPress={() => { const r = reserveForWhale(b.id, parseMoney(asideAmt)); if (!r.ok) return setErr(r.error); setAside(null); }} />
+              <Btn label="Take back to pouch" tone="soft" onPress={() => { const r = reserveForWhale(b.id, -parseMoney(asideAmt)); if (!r.ok) return setErr(r.error); setAside(null); }} />
+            </>
+          );
+        })()}
+      </Sheet>
 
       <Sheet visible={edit !== null} onClose={() => setEdit(null)} title={edit === 'new' ? 'New recurring bill' : 'Edit bill'}>
         <Field label="Name" value={name} onChangeText={setName} placeholder="Rent" maxLength={24} />

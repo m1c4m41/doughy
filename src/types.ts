@@ -57,7 +57,7 @@ export type Goal = {
  * Every move of shells in or out of the pouch. amount is the change to the pouch:
  * positive = shells come in (paycheck), negative = shells go out (envelope, whale, goal).
  */
-export type LedgerKind = 'start' | 'income' | 'envelope' | 'bill' | 'goal';
+export type LedgerKind = 'start' | 'income' | 'envelope' | 'bill' | 'goal' | 'reserve';
 export type LedgerEntry = {
   id: string;
   date: string;

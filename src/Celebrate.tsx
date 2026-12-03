@@ -70,6 +70,7 @@ export default function Celebrate({ moment, onNext }: { moment: Moment; onNext: 
                   <T v="body" style={{ fontSize: 18 }}>{v.emoji}</T>
                   <T v="body" style={{ flex: 1 }}>{v.name}</T>
                   <T v="body" style={{ fontWeight: '700' }}>-{fmtMoney(v.amount)}</T>
+                  {v.fromReserve > 0 ? <T v="tiny">({fmtMoney(v.fromReserve)} was set aside)</T> : null}
                 </View>
               ))}
             </View>

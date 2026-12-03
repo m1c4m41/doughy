@@ -75,7 +75,7 @@ export function sanitize(raw: any): AppData {
       : null
   );
   d.ledger = list(raw.ledger, (e): LedgerEntry | null =>
-    e && isStr(e.id) && L.isDateStr(e.date) && ['start', 'income', 'envelope', 'bill', 'goal'].includes(e.kind) && isNum(e.amount)
+    e && isStr(e.id) && L.isDateStr(e.date) && ['start', 'income', 'envelope', 'bill', 'goal', 'reserve'].includes(e.kind) && isNum(e.amount)
       ? { id: e.id, date: e.date, kind: e.kind, amount: e.amount, ...(isStr(e.ref) ? { ref: e.ref } : {}), ...(isStr(e.note) ? { note: e.note } : {}) }
       : null
   );
@@ -243,7 +243,7 @@ export function saveBill(p: { id?: string; name: string; emoji: string; amount: 
   return { ok: true };
 }
 export function removeBill(id: string) {
-  set({ ...data, bills: data.bills.filter((b) => b.id !== id) });
+  set(L.closeBill(data, id, today()));
 }
 
 // ---------- goals ----------
@@ -279,6 +279,7 @@ export function removeGoal(id: string) {
 // ---------- decorations ----------
 
 export const adjustPouch = (target: number): Ok => apply(L.setPouch(data, target, today()));
+export const reserveForWhale = (id: string, amount: number): Ok => apply(L.reserveForBill(data, id, amount, today()));
 export const buyDecorItem = (id: string, cost: number): Ok => apply(L.buyDecor(data, id, cost));
 export function placeDecorItem(slot: number, id: string | null) {
   set(L.placeDecor(data, slot, id));
