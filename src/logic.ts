@@ -270,6 +270,15 @@ export function renameEnvelope(data: AppData, envId: string, patch: Partial<Pick
   return { ok: true, data: { ...data, txns, envelopes: data.envelopes.map((e) => (e.id === envId ? { ...e, ...patch, name } : e)) } };
 }
 
+/** Corrects the pouch to the number you actually have (for a typo in the starting shells, say). */
+export function setPouch(data: AppData, target: number, today: string): Result {
+  if (!Number.isFinite(target)) return { ok: false, error: 'Enter a number.' };
+  const diff = round2(target - pouch(data));
+  if (!(Math.abs(diff) > EPS)) return { ok: true, data };
+  const entry = { id: newId('adj', data), date: today, kind: 'start' as const, amount: diff, note: 'Pouch adjusted' };
+  return { ok: true, data: { ...data, ledger: [...data.ledger, entry] } };
+}
+
 // ---------- decorations ----------
 
 export function buyDecor(data: AppData, decorId: string, cost: number): Result {

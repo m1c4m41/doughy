@@ -224,3 +224,11 @@ test('floating point: many small allocations never leave dust in the pouch', () 
   assert.equal(L.pouch(d), 0);
   assert.equal(L.envelopeAllocated(d, 'a'), 10);
 });
+
+test('setPouch corrects the pouch to the typed number', () => {
+  const d = { ...L.pouch ? {} : {}, ledger: [{ id: 'a', date: '2026-01-01', kind: 'start', amount: 500 }], envelopes: [], goals: [], bills: [], txns: [], contributedTotal: 0, bonusPearls: 0, pearlsSpent: 0 };
+  const r = L.setPouch(d, 50, '2026-01-02');
+  assert.equal(r.ok, true);
+  assert.equal(L.pouch(r.data), 50);
+  assert.equal(L.setPouch(d, NaN, '2026-01-02').ok, false);
+});

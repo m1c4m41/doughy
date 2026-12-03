@@ -271,6 +271,7 @@ export function removeGoal(id: string) {
 
 // ---------- decorations ----------
 
+export const adjustPouch = (target: number): Ok => apply(L.setPouch(data, target, today()));
 export const buyDecorItem = (id: string, cost: number): Ok => apply(L.buyDecor(data, id, cost));
 export function placeDecorItem(slot: number, id: string | null) {
   set(L.placeDecor(data, slot, id));

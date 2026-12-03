@@ -4,7 +4,7 @@ import { Animated, Easing, Pressable, ScrollView, View } from 'react-native';
 import Svg, { G } from 'react-native-svg';
 import { Otter, Pearl, SCENE_H, SCENE_W, SLOT_POS, SceneBackdrop, Shell, decorById } from './art';
 import DecorSheet from './Decor';
-import { allocateToEnvelope, useData } from './db';
+import { adjustPouch, allocateToEnvelope, useData } from './db';
 import { Bar, Btn, Card, EmojiBadge, ErrorText, Field, Sheet, T, parseMoney } from './kit';
 import { envelopeBalance, fmtMoney, pearlsAvailable, pouch, todayStr, daysBetween, upcomingVisits } from './logic';
 import { C } from './theme';
@@ -116,6 +116,8 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
   const [envId, setEnvId] = useState('');
   const [amt, setAmt] = useState('');
   const [err, setErr] = useState('');
+  const [fix, setFix] = useState(false);
+  const [fixAmt, setFixAmt] = useState('');
   const today = todayStr();
   const free = pouch(data);
   const upcoming = upcomingVisits(data, today, 21).slice(0, 4);
@@ -157,6 +159,7 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
           <T v="big" style={{ fontSize: 28 }}>{fmtMoney(free)}</T>
           <T v="small">shells in {data.otterName}'s pouch · 1 shell = $1</T>
         </View>
+        <Btn small tone="soft" label="Edit" onPress={() => { setErr(''); setFixAmt(String(free)); setFix(true); }} />
         <Btn small label="Hand out" disabled={data.envelopes.length === 0 || free <= 0} onPress={() => { setErr(''); setHandOut(true); }} />
       </Card>
 
@@ -201,6 +204,12 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
       </Card>
 
       <DecorSheet visible={shop || slot !== null} slot={slot} onClose={() => { setShop(false); setSlot(null); }} />
+      <Sheet visible={fix} onClose={() => setFix(false)} title="Fix the pouch">
+        <T v="small">Type how many shells should be in the pouch right now. It changes only the pouch, not your envelopes or goals.</T>
+        <Field label="Shells in pouch" value={fixAmt} onChangeText={setFixAmt} keyboardType="decimal-pad" />
+        <ErrorText>{err}</ErrorText>
+        <Btn label="Save" onPress={() => { const r = adjustPouch(parseMoney(fixAmt)); if (!r.ok) return setErr(r.error); setFix(false); }} />
+      </Sheet>
       <Sheet visible={handOut} onClose={() => setHandOut(false)} title="Hand out shells">
         <T v="small">Pouch: {fmtMoney(free)}. Choose an envelope and how many shells to put in.</T>
         <View style={{ gap: 8 }}>
