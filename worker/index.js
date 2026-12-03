@@ -41,7 +41,12 @@ async function plaid(env, path, body) {
   const res = await fetch(base + path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ client_id: env.PLAID_CLIENT_ID, secret: env.PLAID_SECRET, ...body }),
+    // Trim: a stray space or newline from pasting into a hidden prompt is easy to miss.
+    body: JSON.stringify({
+      client_id: (env.PLAID_CLIENT_ID || '').trim(),
+      secret: (env.PLAID_SECRET || '').trim(),
+      ...body,
+    }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -67,6 +72,21 @@ function slimTxn(t) {
 }
 
 const routes = {
+  // Reports only shapes (lengths), never the values, to debug mis-pasted secrets.
+  async '/diagnose'(env) {
+    const cid = env.PLAID_CLIENT_ID || '';
+    const sec = env.PLAID_SECRET || '';
+    return {
+      plaidEnv: env.PLAID_ENV || '(unset, using sandbox)',
+      clientIdLength: cid.length,
+      secretLength: sec.length,
+      clientIdHasExtraWhitespace: cid !== cid.trim(),
+      secretHasExtraWhitespace: sec !== sec.trim(),
+      clientIdEqualsSecret: cid !== '' && cid === sec,
+      appKeyEqualsClientId: cid !== '' && cid === (env.APP_KEY || ''),
+    };
+  },
+
   async '/link-token'(env) {
     const body = {
       client_name: 'Budget',

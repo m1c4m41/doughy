@@ -82,6 +82,13 @@ assert.equal(s.next_cursor, 'c2');
 assert.equal(s.added[0].name, 'Whole Foods');
 assert.equal(s.added[1].name, 'RAW t2');
 assert.equal('account_id' in s.added[0], false, 'extra fields stripped');
+// diagnose: shapes only, never values
+r = await call('/diagnose', {}, ok);
+const dg = await r.json();
+assert.equal(dg.clientIdLength, 3);
+assert.equal(dg.secretLength, 3);
+assert.equal(JSON.stringify(dg).includes('"sec"'), false, 'no secret values leaked');
+assert.equal(JSON.stringify(dg).includes('"cid"'), false, 'no client id value leaked');
 // unknown + method
 assert.equal((await call('/nope', {}, ok)).status, 404);
 assert.equal((await call('/constructor', {}, ok)).status, 404);
