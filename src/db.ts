@@ -370,7 +370,7 @@ export async function importData(json: string): Promise<number> {
   } catch {
     throw new Error('That file is not a valid backup.');
   }
-  if (!parsed || parsed.app !== 'budget' || !Array.isArray(parsed.txns)) throw new Error('That file is not a Budget backup.');
+  if (!parsed || parsed.app !== 'budget' || !Array.isArray(parsed.txns)) throw new Error('That file is not a doughy backup.');
   const bad = parsed.txns.some((t: any) => !(t && L.isDateStr(t.date) && isStr(t.description) && isNum(t.amount) && isStr(t.category)));
   if (bad) throw new Error('The backup has a damaged transaction, so nothing was restored.');
   const incoming = sanitize(parsed);

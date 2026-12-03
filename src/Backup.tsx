@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { exportData, importData } from './db';
+import { exportData, getData, importData } from './db';
 import { exportItems, importItems } from './plaid';
 import { confirmDestructive } from './ui';
 
@@ -28,6 +28,12 @@ async function shareOrDownload(json: string, name: string): Promise<string> {
   return `Downloaded ${name}.`;
 }
 
+/** What is in the app right now, so you can see a backup or restore holds everything. */
+function contents() {
+  const d = getData();
+  return `${d.txns.length} transactions, ${d.envelopes.length} envelopes (${d.ledger.filter((l) => l.kind === 'envelope').length} shell hand-outs), ${d.bills.length} whale bills, ${d.goals.length} savings goals, and your city (${d.ownedDecor.length} items)`;
+}
+
 export default function Backup({ onChanged }: { onChanged: () => void }) {
   const [status, setStatus] = useState('');
   const day = new Date().toISOString().slice(0, 10);
@@ -40,8 +46,8 @@ export default function Backup({ onChanged }: { onChanged: () => void }) {
         parsed.plaid = exportItems();
         json = JSON.stringify(parsed, null, 2);
       }
-      const name = withBank ? `budget-transfer-${day}.json` : `budget-backup-${day}.json`;
-      setStatus(await shareOrDownload(json, name));
+      const name = withBank ? `doughy-transfer-${day}.json` : `doughy-backup-${day}.json`;
+      setStatus(`${await shareOrDownload(json, name)} Contains ${contents()}.`);
     } catch (e) {
       setStatus(e instanceof Error ? e.message : String(e));
     }
@@ -67,7 +73,8 @@ export default function Backup({ onChanged }: { onChanged: () => void }) {
           try {
             const n = await importData(text);
             const banks = importItems(plaid);
-            setStatus(`Restored ${n} transactions${banks ? ` and ${banks} bank connection${banks > 1 ? 's' : ''}` : ''}.`);
+            void n;
+            setStatus(`Restored ${contents()}${banks ? `, plus ${banks} bank connection${banks > 1 ? 's' : ''}` : ''}.`);
             onChanged();
           } catch (e) {
             setStatus(e instanceof Error ? e.message : String(e));
