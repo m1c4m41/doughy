@@ -1,7 +1,7 @@
 // "The otter comes home from work" and "the whale collects" moments.
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
-import { Otter, Shell, Whale } from './art';
+import { Otter, Pearl, Shell, Whale } from './art';
 import { Btn, T } from './kit';
 import { fmtMoney } from './logic';
 import type { DueResult } from './logic';
@@ -9,12 +9,14 @@ import { C } from './theme';
 
 export type Moment =
   | { kind: 'work'; name: string; total: number; count: number }
-  | { kind: 'whale'; visits: DueResult['visits'] };
+  | { kind: 'whale'; visits: DueResult['visits'] }
+  | { kind: 'thrift'; month: string; pearls: number; spent: number; income: number };
 
 export function momentsFrom(r: DueResult, otterName: string): Moment[] {
   const out: Moment[] = [];
   if (r.incomeCount > 0 && r.incomeTotal > 0) out.push({ kind: 'work', name: otterName, total: r.incomeTotal, count: r.incomeCount });
   if (r.visits.length > 0) out.push({ kind: 'whale', visits: r.visits });
+  if (r.thrift) out.push({ kind: 'thrift', ...r.thrift });
   return out;
 }
 
@@ -35,11 +37,22 @@ export default function Celebrate({ moment, onNext }: { moment: Moment; onNext: 
 
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 100, backgroundColor: 'rgba(120, 150, 200, 0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <View style={{ width: '100%', maxWidth: 380, backgroundColor: moment.kind === 'work' ? '#FFF9E3' : '#E8F3FC', borderRadius: 30, padding: 22, alignItems: 'center', gap: 10, overflow: 'hidden' }}>
+      <View style={{ width: '100%', maxWidth: 380, backgroundColor: moment.kind === 'whale' ? '#E8F3FC' : '#FFF9E3', borderRadius: 30, padding: 22, alignItems: 'center', gap: 10, overflow: 'hidden' }}>
         <Animated.View style={{ transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [fromX, 0] }) }] }}>
-          {moment.kind === 'work' ? <Otter size={130} bag /> : <Whale size={210} />}
+          {moment.kind === 'whale' ? <Whale size={210} /> : <Otter size={130} bag />}
         </Animated.View>
-        {moment.kind === 'work' ? (
+        {moment.kind === 'thrift' ? (
+          <>
+            <T v="title" style={{ textAlign: 'center' }}>A thrifty month! 🌟</T>
+            <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pop }}>
+              <Pearl size={32} />
+              <T v="big">+{moment.pearls} pearls</T>
+            </Animated.View>
+            <T v="small" style={{ textAlign: 'center' }}>
+              You spent {fmtMoney(moment.spent)} of {fmtMoney(moment.income)} earned last month, under 30%. Bills aren't counted.
+            </T>
+          </>
+        ) : moment.kind === 'work' ? (
           <>
             <T v="title" style={{ textAlign: 'center' }}>{moment.name} is home from work!</T>
             <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>

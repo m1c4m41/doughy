@@ -34,7 +34,7 @@ export default function DecorSheet({ visible, slot, onClose }: { visible: boolea
         <Pearl size={22} />
         <T v="h2">{pearls} pearls to spend</T>
       </View>
-      <T v="small">Save shells into a goal to earn pearls: 1 pearl for every 5 shells, plus 10 bonus pearls when you finish a goal.</T>
+      <T v="small">Save shells into a goal to earn pearls: 1 pearl for every 5 shells, plus 10 bonus pearls when you finish a goal, and 5 for any month you spend under 30% of your income.</T>
       <ErrorText>{err}</ErrorText>
       {slot !== null && here ? (
         <Btn label={`Remove ${decorById(here)?.name ?? 'it'} from this spot`} tone="soft" onPress={() => placeDecorItem(slot, null)} />

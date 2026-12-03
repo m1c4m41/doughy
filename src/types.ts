@@ -89,6 +89,7 @@ export type AppData = {
   contributedTotal: number; // total ever saved into goals; never goes down
   bonusPearls: number; // goal-completion bonuses
   pearlsSpent: number;
+  thriftMonths: string[]; // past months already checked for the low-spending pearl bonus
   ownedDecor: string[];
   slots: (string | null)[]; // decoration id per spot in the city
 };

@@ -242,3 +242,21 @@ test('reimbursements are left out of the spending split', () => {
   assert.equal(r.total, 60);
   assert.equal(r.slices.length, 1);
 });
+
+test('spending under 30% of last month income earns pearls once', () => {
+  const base = {
+    ledger: [{ id: 'i', date: '2026-11-05', kind: 'income', amount: 1000 }],
+    txns: [
+      { id: 1, date: '2026-11-10', description: 'x', amount: -200, category: 'Dining' },
+      { id: 2, date: '2026-11-11', description: 'rent', amount: -900, category: 'Bills' },
+    ],
+    thriftMonths: [], bonusPearls: 0,
+  };
+  const a = L.awardThrift(base, '2026-12-03');
+  assert.equal(a.award.pearls, 5);
+  assert.equal(a.data.bonusPearls, 5);
+  assert.equal(L.awardThrift(a.data, '2026-12-20').award, null);
+  const over = { ...base, txns: [{ id: 1, date: '2026-11-10', description: 'x', amount: -400, category: 'Dining' }] };
+  assert.equal(L.awardThrift(over, '2026-12-03').award, null);
+  assert.equal(L.awardThrift({ ...base, txns: [] }, '2026-12-03').award, null);
+});

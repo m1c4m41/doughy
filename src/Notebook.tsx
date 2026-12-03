@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 import { setCategory, useData } from './db';
-import { Btn, Card, Chip, Sheet, T } from './kit';
-import { distribution, fmtMoney, monthOf, shiftMonth, todayStr } from './logic';
+import { Bar, Btn, Card, Chip, Sheet, T } from './kit';
+import { THRIFT_LIMIT, THRIFT_PEARLS, distribution, fmtMoney, monthOf, shiftMonth, thriftStatus, todayStr } from './logic';
 import { C } from './theme';
 import { SPECIAL_CATEGORIES } from './types';
 
@@ -50,6 +50,8 @@ export default function Notebook() {
   }, [data.envelopes]);
 
   const { slices, total } = distribution(data.txns, month);
+  const th = thriftStatus(data, month);
+  const isNow = month === monthOf(todayStr());
   const list = data.txns.filter((t) => monthOf(t.date) === month).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
   const cats = [...data.envelopes.map((e) => e.name), ...SPECIAL_CATEGORIES];
   const picked = data.txns.find((t) => t.id === pick);
@@ -63,6 +65,22 @@ export default function Notebook() {
         <T v="h2">{monthLabel(month)}</T>
         <Btn small tone="soft" label="›" onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
+
+      {th.income > 0 ? (
+        <Card tint="#F1EDFD">
+          <T v="h2">🌟 Thrifty month bonus</T>
+          <Bar pct={th.ratio / 0.6} color={th.ratio < THRIFT_LIMIT ? C.mintDeep : C.coralDeep} height={12} />
+          <T v="small">
+            Spent {fmtMoney(th.spent)} of {fmtMoney(th.income)} earned ({Math.round(th.ratio * 100)}%).{' '}
+            {isNow
+              ? `Finish the month under ${Math.round(THRIFT_LIMIT * 100)}% to earn ${THRIFT_PEARLS} pearls.`
+              : th.under
+                ? `Under ${Math.round(THRIFT_LIMIT * 100)}%, nice!`
+                : `Over ${Math.round(THRIFT_LIMIT * 100)}% this time.`}
+          </T>
+          <T v="tiny">Bills the whale collects don't count as spending. Checked once, after the month ends.</T>
+        </Card>
+      ) : null}
 
       <Card style={{ alignItems: 'center' }}>
         <T v="h2" style={{ alignSelf: 'flex-start' }}>Where the shells went</T>

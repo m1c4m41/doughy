@@ -103,7 +103,8 @@ export const pearlsAvailable = (data: AppData) => pearlsEarned(data) - data.pear
 // ---------- income and whale visits ----------
 
 export type Visit = { billId: string; name: string; emoji: string; amount: number; date: string };
-export type DueResult = { data: AppData; incomeTotal: number; incomeCount: number; visits: Visit[] };
+export type ThriftAward = { month: string; pearls: number; spent: number; income: number };
+export type DueResult = { data: AppData; incomeTotal: number; incomeCount: number; visits: Visit[]; thrift?: ThriftAward | null };
 
 /**
  * Pays every paycheck and collects every bill that has come due up to `today`. Each pay date and bill
@@ -143,6 +144,36 @@ export function processDue(data: AppData, today: string): DueResult {
   if (!changed) return { data, incomeTotal: 0, incomeCount: 0, visits: [] };
   visits.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   return { data: { ...data, income, bills, ledger }, incomeTotal: round2(incomeTotal), incomeCount, visits };
+}
+
+// ---------- thrifty months ----------
+
+export const THRIFT_LIMIT = 0.3; // spend under 30% of the month's income...
+export const THRIFT_PEARLS = 5; // ...and the otter earns this many pearls
+
+export type Thrift = { income: number; spent: number; ratio: number; under: boolean; hasSpending: boolean };
+
+/** Income that reached the pouch in a month vs. spending (bills the whale collects don't count as spending). */
+export function thriftStatus(data: AppData, month: string): Thrift {
+  const income = round2(data.ledger.filter((e) => e.kind === 'income' && monthOf(e.date) === month).reduce((s, e) => s + e.amount, 0));
+  const { slices } = distribution(data.txns, month);
+  const spent = round2(slices.filter((s) => s.category !== 'Bills').reduce((s, x) => s + x.total, 0));
+  const hasSpending = data.txns.some((t) => monthOf(t.date) === month && t.amount < 0);
+  const ratio = income > 0 ? spent / income : 0;
+  return { income, spent, ratio, hasSpending, under: income > 0 && hasSpending && spent < income * THRIFT_LIMIT - EPS };
+}
+
+/** Looks at last month once. Under 30% of income spent earns pearls; either way the month is not checked again. */
+export function awardThrift(data: AppData, today: string): { data: AppData; award: ThriftAward | null } {
+  const month = shiftMonth(monthOf(today), -1);
+  if (data.thriftMonths.includes(month)) return { data, award: null };
+  const st = thriftStatus(data, month);
+  const judged = { ...data, thriftMonths: [...data.thriftMonths, month].slice(-36) };
+  if (!st.under) return { data: judged, award: null };
+  return {
+    data: { ...judged, bonusPearls: judged.bonusPearls + THRIFT_PEARLS },
+    award: { month, pearls: THRIFT_PEARLS, spent: st.spent, income: st.income },
+  };
 }
 
 export type Upcoming = { bill: Bill; date: string };
