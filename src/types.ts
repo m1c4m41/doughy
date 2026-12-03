@@ -67,14 +67,13 @@ export type LedgerEntry = {
   note?: string;
 };
 
-export const SLOT_COUNT = 8;
-/** Spots 6 and 7 are open water; spots 0-5 are on the sand. */
-export const HIGH_SLOTS = [6, 7];
-/** Decorations that hang in the water instead of standing on the sand. */
-export const FLOATING_DECOR = ['jelly', 'fish'];
-/** Sea friends (ids start with f-) swim around the whole city; they don't sit in a spot. */
+/** The city holds at most this many decorations at a time. */
+export const MAX_PLACED = 6;
+/** Where decorations may stand: along the sand. */
+export const SAND = { minX: 24, maxX: 336, minY: 444, maxY: 488 };
+/** Sea friends (ids start with f-) swim around the whole city; you can own as many as you like. */
 export const isFriend = (id: string) => id.startsWith('f-');
-export const slotAccepts = (slot: number, decorId: string) => !isFriend(decorId) && HIGH_SLOTS.includes(slot) === FLOATING_DECOR.includes(decorId);
+export type Placed = { uid: string; id: string; x: number; y: number };
 
 export type AppData = {
   version: 2;
@@ -92,8 +91,8 @@ export type AppData = {
   bonusPearls: number; // goal-completion bonuses
   pearlsSpent: number;
   thriftPearls: Record<string, number>; // pearls earned per month (YYYY-MM) for spending under 30% of income
-  ownedDecor: string[];
-  slots: (string | null)[]; // decoration id per spot in the city
+  ownedDecor: string[]; // every decoration and friend bought (repeats allowed)
+  placed: Placed[]; // decorations standing in the city
 };
 
 export const SPECIAL_CATEGORIES = ['Bills', 'Income', 'Reimbursement', 'Other'] as const;

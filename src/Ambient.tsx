@@ -86,12 +86,15 @@ export function Ambient() {
       <Kelp side="left" h="46%" c1="#79D6A6" c2="#5CBF92" delay={0} />
       <Kelp side="right" h="52%" c1="#6FD0B4" c2="#9BE6C4" delay={1.4} />
       {/* friends the otter bought */}
-      {FRIENDS.filter((f) => data.ownedDecor.includes(f.id)).map((f, i) => {
+      {data.ownedDecor.flatMap((id, k) => {
+        const f = FRIENDS.find((x) => x.id === id);
+        return f ? [{ f, k }] : [];
+      }).map(({ f, k }, i) => {
         let h = 0;
-        for (const ch of f.id) h = (h * 31 + ch.charCodeAt(0)) % 997;
+        for (const ch of `${f.id}${k}`) h = (h * 31 + ch.charCodeAt(0)) % 997;
         const top = 12 + (h % 55);
         return (
-          <Swimmer key={f.id} top={`${top}%`} dir={i % 2 === 0 ? 'r' : 'l'} dur={22 + (h % 24)} delay={(h % 20) + i * 3} size={f.size}>
+          <Swimmer key={`${f.id}-${k}`} top={`${top}%`} dir={i % 2 === 0 ? 'r' : 'l'} dur={22 + (h % 24)} delay={(h % 20) + i * 3} size={f.size}>
             <Svg width={f.size} height={(f.size * f.h) / f.w} viewBox={`0 0 ${f.w} ${f.h}`}>
               <f.Art />
             </Svg>

@@ -5,7 +5,7 @@ import { DECOR, DecorIcon, Otter, Pearl, SCENE_H, SCENE_W, SLOT_POS, SceneBackdr
 
 // Dev-only page (add ?art to the address) for eyeballing the artwork.
 export default function Gallery() {
-  const slots = ['coral', 'seaweed', 'starfish', 'chest', 'lantern', 'castle', 'jelly', 'fish'];
+  const slots = ['coral', 'seaweed', 'starfish', 'chest', 'lantern', 'castle'];
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14, backgroundColor: '#EAF6F8' }}>
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>

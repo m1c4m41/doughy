@@ -6,7 +6,7 @@ import * as L from './logic.ts';
 const base = () => ({
   version: 2, nextId: 1, txns: [], budgets: {}, otterName: 'Otto', onboarded: true, income: null,
   envelopes: [], bills: [], goals: [], ledger: [], contributedTotal: 0, bonusPearls: 0, pearlsSpent: 0, thriftPearls: {},
-  ownedDecor: [], slots: Array(8).fill(null),
+  ownedDecor: [], placed: [],
 });
 const withPouch = (n) => ({ ...base(), ledger: [{ id: 's', date: '2026-01-01', kind: 'start', amount: n }] });
 const env = (id, name, createdOn = '2026-01-01') => ({ id, name, emoji: 'x', color: '#fff', createdOn });
@@ -166,34 +166,38 @@ test('goal plan: pace, status', () => {
   assert.equal(L.goalPlan(g, 1200, '2027-06-01').perMonth, 0);
 });
 
-test('decor: buy needs pearls, auto-places, one spot each', () => {
-  let d = { ...base(), contributedTotal: 50 }; // 10 pearls
-  assert.equal(L.buyDecor(d, 'coral', 20).ok, false);
-  let r = L.buyDecor(d, 'coral', 4);
-  assert.ok(r.ok);
-  d = r.data;
-  assert.equal(L.pearlsAvailable(d), 6);
-  assert.equal(d.slots[0], 'coral');
-  assert.equal(L.buyDecor(d, 'coral', 4).ok, false, 'no duplicates');
-  d = L.buyDecor(d, 'chest', 5).data;
-  assert.equal(d.slots[1], 'chest');
-  d = L.placeDecor(d, 5, 'coral');
-  assert.equal(d.slots[0], null, 'moved, not copied');
-  assert.equal(d.slots[5], 'coral');
-  assert.equal(L.placeDecor(d, 2, 'castle'), d, 'cannot place what you do not own');
+test('decor: buy needs pearls, places on the sand, copies allowed, six at most', () => {
+  let d = { ...base(), contributedTotal: 500 }; // 100 pearls
+  assert.equal(L.buyDecor({ ...base(), contributedTotal: 50 }, 'coral', 20).ok, false);
+  d = L.buyDecor(d, 'coral', 2).data;
+  d = L.buyDecor(d, 'coral', 2).data;
+  assert.equal(L.ownedCount(d, 'coral'), 2, 'two copies');
+  assert.equal(d.placed.length, 2);
+  assert.notEqual(d.placed[0].x, d.placed[1].x, 'spread out');
+  assert.equal(L.pearlsAvailable(d), 96);
+  for (let i = 0; i < 6; i++) d = L.buyDecor(d, 'chest', 5).data;
+  assert.equal(d.placed.length, 6, 'capped at six');
+  assert.equal(L.ownedCount(d, 'chest'), 6, 'extras stay in the bag');
+  assert.equal(L.bagCount(d, 'chest'), 2);
+  assert.equal(L.placeDecor(d, 'chest', 100, 460), d, 'city full');
+  const uid = d.placed[0].uid;
+  d = L.removePlaced(d, uid);
+  assert.equal(d.placed.length, 5);
+  assert.equal(L.bagCount(d, 'coral'), 1);
+  d = L.placeDecor(d, 'chest', 5, 999);
+  assert.equal(d.placed.length, 6);
+  const last = d.placed[5];
+  assert.equal(last.x, 24, 'clamped to the sand');
+  assert.equal(last.y, 488);
+  assert.equal(L.movePlaced(d, last.uid, 200, 460).placed[5].x, 200);
+  assert.equal(L.placeDecor({ ...base(), ownedDecor: ['castle'] }, 'jelly', 100, 460).placed.length, 0, 'cannot place what you do not own');
 });
 
-test('decor: floating things go in the water, standing things on the sand', () => {
-  let d = { ...base(), contributedTotal: 500 }; // 100 pearls
-  d = L.buyDecor(d, 'jelly', 8).data;
-  assert.equal(d.slots[6], 'jelly', 'jelly lands in a high spot');
-  d = L.buyDecor(d, 'castle', 20).data;
-  assert.equal(d.slots[0], 'castle', 'castle lands on the sand');
-  assert.equal(L.placeDecor(d, 0, 'jelly'), d, 'jelly cannot sit on the sand');
-  assert.equal(L.placeDecor(d, 7, 'castle'), d, 'castle cannot float');
-  assert.equal(L.placeDecor(d, 7, 'jelly').slots[7], 'jelly');
-  assert.equal(L.placeDecor(d, 7, 'jelly').slots[6], null);
-  assert.equal(L.placeDecor(d, 0, null).slots[0], null, 'can clear a spot');
+test('decor: friends can be bought without limit and never take a spot', () => {
+  let d = { ...base(), contributedTotal: 500 };
+  for (let i = 0; i < 4; i++) d = L.buyDecor(d, 'f-clown', 3).data;
+  assert.equal(L.ownedCount(d, 'f-clown'), 4);
+  assert.equal(d.placed.length, 0);
 });
 
 test('distribution: spending split excludes income, handles refunds', () => {

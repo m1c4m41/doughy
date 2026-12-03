@@ -1,6 +1,6 @@
 // Pure money rules for the otter city. No React, no storage: easy to test.
-import type { AppData, Bill, Envelope, Frequency, Goal, Txn } from './types';
-import { slotAccepts } from './types.ts';
+import type { AppData, Bill, Envelope, Frequency, Goal, Placed, Txn } from './types';
+import { MAX_PLACED, SAND, isFriend } from './types.ts';
 
 export const SHELLS_PER_PEARL = 5;
 export const GOAL_BONUS_PEARLS = 10;
@@ -355,23 +355,41 @@ export function setPouch(data: AppData, target: number, today: string): Result {
 
 // ---------- decorations ----------
 
+export const ownedCount = (data: AppData, id: string) => data.ownedDecor.filter((x) => x === id).length;
+export const bagCount = (data: AppData, id: string) => ownedCount(data, id) - data.placed.filter((p) => p.id === id).length;
+export const clampSpot = (x: number, y: number) => ({
+  x: Math.min(SAND.maxX, Math.max(SAND.minX, x)),
+  y: Math.min(SAND.maxY, Math.max(SAND.minY, y)),
+});
+
+/** Every purchase is a new copy; you can own as many of the same thing as you like. Stand-up decorations are placed right away while there is room. */
 export function buyDecor(data: AppData, decorId: string, cost: number): Result {
-  if (data.ownedDecor.includes(decorId)) return { ok: false, error: 'You already own this one.' };
   if (pearlsAvailable(data) < cost) return { ok: false, error: `Needs ${cost} pearls.` };
-  const slots = data.slots.slice();
-  const free = slots.findIndex((s, i) => s === null && slotAccepts(i, decorId));
-  if (free >= 0) slots[free] = decorId;
-  return { ok: true, data: { ...data, ownedDecor: [...data.ownedDecor, decorId], pearlsSpent: data.pearlsSpent + cost, slots } };
+  let next: AppData = { ...data, ownedDecor: [...data.ownedDecor, decorId], pearlsSpent: data.pearlsSpent + cost };
+  if (!isFriend(decorId) && next.placed.length < MAX_PLACED) {
+    const x = [60, 120, 180, 240, 300].find((c) => next.placed.every((p) => Math.abs(p.x - c) > 36)) ?? 180;
+    next = placeDecor(next, decorId, x, 468);
+  }
+  return { ok: true, data: next };
 }
 
-/** Put an owned decoration in a spot (or clear it with null). A decoration lives in one spot at a time. */
-export function placeDecor(data: AppData, slot: number, decorId: string | null): AppData {
-  if (slot < 0 || slot >= data.slots.length) return data;
-  if (decorId !== null && !data.ownedDecor.includes(decorId)) return data;
-  if (decorId !== null && !slotAccepts(slot, decorId)) return data;
-  const slots = data.slots.map((s) => (s === decorId ? null : s));
-  slots[slot] = decorId;
-  return { ...data, slots };
+/** Stand a decoration from the bag in the city. Up to MAX_PLACED at a time. */
+export function placeDecor(data: AppData, decorId: string, x: number, y: number): AppData {
+  if (isFriend(decorId) || bagCount(data, decorId) <= 0 || data.placed.length >= MAX_PLACED) return data;
+  const spot = clampSpot(x, y);
+  const uid = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  return { ...data, placed: [...data.placed, { uid, id: decorId, ...spot }] };
+}
+
+export function movePlaced(data: AppData, uid: string, x: number, y: number): AppData {
+  if (!data.placed.some((p) => p.uid === uid)) return data;
+  const spot = clampSpot(x, y);
+  return { ...data, placed: data.placed.map((p): Placed => (p.uid === uid ? { ...p, ...spot } : p)) };
+}
+
+/** Back into the bag (you still own it). */
+export function removePlaced(data: AppData, uid: string): AppData {
+  return { ...data, placed: data.placed.filter((p) => p.uid !== uid) };
 }
 
 // ---------- the notebook and spending split ----------

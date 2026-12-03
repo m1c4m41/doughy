@@ -2,7 +2,7 @@
 // (The old Expo-Go/SQLite path is gone: the app is a web app now.)
 import { useSyncExternalStore } from 'react';
 import * as L from './logic';
-import { SLOT_COUNT, STARTER_ENVELOPES } from './types';
+import { MAX_PLACED, STARTER_ENVELOPES, isFriend } from './types';
 import type { AppData, Bill, Envelope, Frequency, Goal, Income, IncomeFrequency, LedgerEntry, SyncTxn, Txn } from './types';
 
 export type { AppData, Txn, SyncTxn, Envelope, Bill, Goal, Income } from './types';
@@ -28,7 +28,7 @@ export function emptyData(): AppData {
     pearlsSpent: 0,
     thriftPearls: {},
     ownedDecor: [],
-    slots: Array(SLOT_COUNT).fill(null),
+    placed: [],
   };
 }
 
@@ -39,6 +39,7 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 function list<T>(x: unknown, f: (v: any) => T | null): T[] {
   return Array.isArray(x) ? x.map(f).filter((v): v is T => v !== null) : [];
 }
+const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 const FREQS: Frequency[] = ['weekly', 'biweekly', 'monthly', 'yearly'];
 
 /** Turns untrusted JSON into valid AppData, dropping anything malformed. */
@@ -87,9 +88,29 @@ export function sanitize(raw: any): AppData {
   }
   d.bonusPearls = isNum(raw.bonusPearls) ? Math.max(0, Math.floor(raw.bonusPearls)) : 0;
   d.pearlsSpent = isNum(raw.pearlsSpent) ? Math.max(0, Math.floor(raw.pearlsSpent)) : 0;
-  d.ownedDecor = list(raw.ownedDecor, (x): string | null => (isStr(x) ? x : null));
-  const slots = Array.isArray(raw.slots) ? raw.slots : [];
-  d.slots = Array.from({ length: SLOT_COUNT }, (_, k) => (isStr(slots[k]) && d.ownedDecor.includes(slots[k]) ? slots[k] : null));
+  // earlier versions had "fish" and "jelly" as decorations; they swim now
+  d.ownedDecor = list(raw.ownedDecor, (x): string | null => (isStr(x) ? (x === 'fish' ? 'f-fish' : x === 'jelly' ? 'f-jelly' : x) : null));
+  let rawPlaced: any[];
+  if (Array.isArray(raw.placed)) rawPlaced = raw.placed;
+  else {
+    // older saves had six fixed spots on the sand
+    const sx = [40, 100, 160, 220, 280, 328];
+    const sy = [452, 466, 474, 474, 466, 452];
+    rawPlaced = (Array.isArray(raw.slots) ? raw.slots : []).slice(0, 6).map((id: unknown, i: number) => (isStr(id) ? { id, x: sx[i], y: sy[i] } : null));
+  }
+  const used: Record<string, number> = {};
+  for (const p of rawPlaced) {
+    if (!p || typeof p !== 'object' || !isStr(p.id) || isFriend(p.id) || !isNum(p.x) || !isNum(p.y) || d.placed.length >= MAX_PLACED) continue;
+    const owned = d.ownedDecor.filter((o) => o === p.id).length;
+    if ((used[p.id] ?? 0) >= owned) continue;
+    used[p.id] = (used[p.id] ?? 0) + 1;
+    d.placed.push({
+      uid: isStr(p.uid) && !d.placed.some((q) => q.uid === p.uid) ? p.uid : uid('p'),
+      id: p.id,
+      x: Math.min(336, Math.max(24, p.x)),
+      y: Math.min(488, Math.max(444, p.y)),
+    });
+  }
   return d;
 }
 
@@ -151,7 +172,6 @@ const apply = (r: L.Result): Ok => {
   if (r.ok) set(r.data);
   return r.ok ? { ok: true } : r;
 };
-const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 const today = () => L.todayStr();
 
 // ---------- getting started ----------
@@ -281,9 +301,9 @@ export function removeGoal(id: string) {
 export const adjustPouch = (target: number): Ok => apply(L.setPouch(data, target, today()));
 export const reserveForWhale = (id: string, amount: number): Ok => apply(L.reserveForBill(data, id, amount, today()));
 export const buyDecorItem = (id: string, cost: number): Ok => apply(L.buyDecor(data, id, cost));
-export function placeDecorItem(slot: number, id: string | null) {
-  set(L.placeDecor(data, slot, id));
-}
+export const placeDecorItem = (id: string, x: number, y: number) => set(L.placeDecor(data, id, x, y));
+export const movePlacedItem = (uid: string, x: number, y: number) => set(L.movePlaced(data, uid, x, y));
+export const removePlacedItem = (uid: string) => set(L.removePlaced(data, uid));
 
 // ---------- transactions ----------
 

@@ -299,15 +299,13 @@ const Castle: DecorArt = () => (
 
 export type DecorDef = { id: string; name: string; cost: number; Art: DecorArt };
 
-/** Cheap things first. Which ones float is decided in types.ts (FLOATING_DECOR). */
+/** Things that stand on the sand. Cheap first. */
 export const DECOR: DecorDef[] = [
   { id: 'coral', name: 'Pink Coral', cost: 2, Art: Coral },
   { id: 'seaweed', name: 'Seaweed Patch', cost: 2, Art: Seaweed },
   { id: 'starfish', name: 'Happy Starfish', cost: 3, Art: Starfish },
-  { id: 'fish', name: 'Fish Friends', cost: 4, Art: Fish },
   { id: 'chest', name: 'Treasure Chest', cost: 5, Art: Chest },
   { id: 'lantern', name: 'Glow Lantern', cost: 6, Art: Lantern },
-  { id: 'jelly', name: 'Jelly Buddy', cost: 8, Art: Jelly },
   { id: 'shellhouse', name: 'Shell House', cost: 12, Art: ShellHouse },
   { id: 'castle', name: 'Pastel Castle', cost: 20, Art: Castle },
 ];
@@ -329,7 +327,7 @@ export function DecorIcon({ id, size = 64 }: { id: string; size?: number }) {
 export const SCENE_W = 360;
 export const SCENE_H = 500;
 
-/** Where each of the 8 decoration spots sits in the scene (x center, y on the sand, scale). */
+/** Sand positions used for the gallery preview and for old saves. */
 export const SLOT_POS: { x: number; y: number; s: number }[] = [
   { x: 40, y: 452, s: 0.78 },
   { x: 100, y: 466, s: 0.74 },
@@ -337,29 +335,12 @@ export const SLOT_POS: { x: number; y: number; s: number }[] = [
   { x: 220, y: 474, s: 0.84 },
   { x: 280, y: 466, s: 0.74 },
   { x: 328, y: 452, s: 0.78 },
-  { x: 76, y: 250, s: 0.9 },
-  { x: 292, y: 205, s: 0.9 },
 ];
 
-/** A bushy clump of coral, drawn in a 70 x 80 box with its base at the bottom middle. */
-function Cluster({ x, y, s = 1, a, b, c }: { x: number; y: number; s?: number; a: string; b: string; c: string }) {
-  return (
-    <G transform={`translate(${x - 35 * s} ${y - 80 * s}) scale(${s})`}>
-      <Path d="M35 80 Q30 56 14 40 M35 80 Q36 50 34 22 M35 80 Q42 58 58 36" stroke={a} strokeWidth={7} fill="none" strokeLinecap="round" />
-      <Path d="M24 56 Q16 52 10 56 M46 54 Q54 48 62 52 M34 40 Q28 32 24 24" stroke={a} strokeWidth={5} fill="none" strokeLinecap="round" />
-      <Circle cx={14} cy={38} r={6} fill={b} />
-      <Circle cx={34} cy={20} r={7} fill={b} />
-      <Circle cx={58} cy={34} r={6} fill={b} />
-      <Circle cx={12} cy={36} r={2} fill="#fff" opacity={0.7} />
-      <Circle cx={32} cy={17} r={2.4} fill="#fff" opacity={0.7} />
-      <Circle cx={56} cy={32} r={2} fill="#fff" opacity={0.7} />
-      <Path d="M44 80 Q38 64 48 58 Q58 64 54 80 Z" fill={c} opacity={0.9} />
-      <Ellipse cx={35} cy={80} rx={26} ry={5} fill="#000" opacity={0.08} />
-    </G>
-  );
-}
+/** Things look bigger the nearer to the front of the sand they stand. */
+export const sandScale = (y: number) => 0.7 + (0.2 * (y - 444)) / 44;
 
-export function SceneBackdrop({ reef = 6 }: { reef?: number }) {
+export function SceneBackdrop() {
   return (
     <G>
       <Defs>
@@ -402,15 +383,6 @@ export function SceneBackdrop({ reef = 6 }: { reef?: number }) {
         <Ellipse cx={182} cy={300} rx={20} ry={5} fill="#fff" opacity={0.45} />
         <Path d="M118 360 Q130 350 140 358 M236 372 Q246 364 254 372" stroke="#fff" strokeWidth={3} strokeLinecap="round" opacity={0.5} fill="none" />
       </G>
-      {/* reef around the rock */}
-      {[
-        { x: 92, y: 430, s: 0.9, a: "#FF9FBD", b: "#FFD0DF", c: "#FFB7D0" },
-        { x: 128, y: 450, s: 0.7, a: "#7EDDB8", b: "#BDF2D9", c: "#9AE8C6" },
-        { x: 262, y: 438, s: 0.95, a: "#FFC88E", b: "#FFE3C0", c: "#FFD7A8" },
-        { x: 300, y: 452, s: 0.7, a: "#B7A6F5", b: "#DAD0FB", c: "#C9BCF8" },
-        { x: 36, y: 470, s: 0.75, a: "#7CCBF0", b: "#C2E8FB", c: "#A4DCF6" },
-        { x: 332, y: 470, s: 0.8, a: "#FF9FBD", b: "#FFD0DF", c: "#FFB7D0" },
-      ].slice(0, reef).map((c, i) => <Cluster key={i} {...c} />)}
       {/* sand */}
       <Path d="M0 462 Q60 446 130 460 Q200 474 270 458 Q320 448 360 460 L360 500 L0 500 Z" fill="url(#sandg)" />
       <Path d="M0 486 Q70 474 150 486 Q230 498 300 484 Q336 478 360 484 L360 500 L0 500 Z" fill="#F0CCA4" opacity={0.7} />

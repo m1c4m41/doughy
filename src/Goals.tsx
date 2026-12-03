@@ -121,7 +121,7 @@ export default function Goals() {
         <ErrorText>{err}</ErrorText>
         <Btn label="Save these shells" onPress={contribute} />
       </Sheet>
-      <DecorSheet visible={shop} slot={null} onClose={() => setShop(false)} />
+      <DecorSheet visible={shop} onClose={() => setShop(false)} />
     </ScrollView>
   );
 }

@@ -1,76 +1,113 @@
 // The underwater city: otter, decorations, pouch, envelopes, upcoming whale visits.
-import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import Svg, { G } from 'react-native-svg';
-import { Otter, Pearl, SCENE_H, SCENE_W, SLOT_POS, SceneBackdrop, Shell, decorById } from './art';
+import { useRef, useState } from 'react';
+import { PanResponder, Pressable, ScrollView, View } from 'react-native';
+import Svg, { Ellipse, G } from 'react-native-svg';
+import { DecorIcon, Otter, Pearl, SCENE_H, SCENE_W, SceneBackdrop, Shell, decorById, sandScale } from './art';
 import { Ambient, Floaty } from './Ambient';
 import DecorSheet from './Decor';
-import { adjustPouch, allocateToEnvelope, contributeToGoal, reserveForWhale, useData } from './db';
+import { adjustPouch, allocateToEnvelope, contributeToGoal, movePlacedItem, placeDecorItem, removePlacedItem, reserveForWhale, useData } from './db';
 import { Bar, Btn, Card, EmojiBadge, ErrorText, Field, Sheet, T, parseMoney } from './kit';
-import { billReserved, daysBetween, envelopeBalance, fmtMoney, goalPlan, goalSaved, pearlsAvailable, pearlsEarned, pouch, todayStr, upcomingVisits } from './logic';
+import { bagCount, billReserved, clampSpot, daysBetween, envelopeBalance, fmtMoney, goalPlan, goalSaved, pearlsAvailable, pouch, todayStr, upcomingVisits } from './logic';
 import { C } from './theme';
+import { MAX_PLACED } from './types';
+import { DECOR } from './art';
 
-/** The reef grows as the otter earns pearls: a bare rock at first, lush later. */
-const REEF_AT = [0, 3, 8, 15, 24, 36];
-const reefCount = (earned: number) => REEF_AT.filter((n) => earned >= n && n > 0).length;
+type Drag = { uid: string; x: number; y: number };
 
-export function Scene({ onSlot }: { onSlot?: (i: number) => void }) {
+export function Scene({ editing = false, selected = null, onSelect }: { editing?: boolean; selected?: string | null; onSelect?: (uid: string | null) => void }) {
   const data = useData();
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const live = useRef({ data, onSelect, width: 1, drag: null as Drag | null, from: null as Drag | null });
+  live.current.data = data;
+  live.current.onSelect = onSelect;
+
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (e) => {
+        const L = live.current;
+        const k = SCENE_W / L.width;
+        const tx = e.nativeEvent.locationX * k;
+        const ty = e.nativeEvent.locationY * k;
+        let best: Drag | null = null;
+        let bestD = 1e9;
+        for (const p of L.data.placed) {
+          const dist = Math.hypot(tx - p.x, (ty - (p.y - 34)) * 0.9);
+          if (dist < 52 && dist < bestD) {
+            best = { uid: p.uid, x: p.x, y: p.y };
+            bestD = dist;
+          }
+        }
+        L.from = best;
+        L.drag = best;
+        L.onSelect?.(best ? best.uid : null);
+        setDrag(best);
+      },
+      onPanResponderMove: (_e, g) => {
+        const L = live.current;
+        if (!L.from) return;
+        const k = SCENE_W / L.width;
+        const c = clampSpot(L.from.x + g.dx * k, L.from.y + g.dy * k);
+        L.drag = { uid: L.from.uid, ...c };
+        setDrag(L.drag);
+      },
+      onPanResponderRelease: () => {
+        const L = live.current;
+        if (L.drag) movePlacedItem(L.drag.uid, L.drag.x, L.drag.y);
+        L.from = null;
+        L.drag = null;
+        setDrag(null);
+      },
+    })
+  ).current;
+
+  const items = data.placed
+    .map((p) => (drag && drag.uid === p.uid ? { ...p, x: drag.x, y: drag.y } : p))
+    .sort((a, b) => a.y - b.y);
+
   return (
-    <View style={{ width: '100%', aspectRatio: SCENE_W / SCENE_H, borderRadius: 26, overflow: 'hidden', backgroundColor: C.waterTop }}>
+    <View
+      onLayout={(e) => { live.current.width = e.nativeEvent.layout.width || 1; }}
+      style={{ width: '100%', aspectRatio: SCENE_W / SCENE_H, borderRadius: 26, overflow: 'hidden', backgroundColor: C.waterTop }}
+    >
       <Svg width="100%" height="100%" viewBox={`0 0 ${SCENE_W} ${SCENE_H}`} style={{ position: 'absolute' }}>
-        <SceneBackdrop reef={reefCount(pearlsEarned(data))} />
+        <SceneBackdrop />
       </Svg>
       <Ambient />
       <Svg width="100%" height="100%" viewBox={`0 0 ${SCENE_W} ${SCENE_H}`} style={{ position: 'absolute', pointerEvents: 'none' }}>
-        {data.slots.map((id, i) => {
-          const d = decorById(id);
+        {items.map((p) => {
+          const d = decorById(p.id);
           if (!d) return null;
-          const p = SLOT_POS[i];
+          const sc = sandScale(p.y);
           return (
-            <G key={i} transform={`translate(${p.x - 50 * p.s} ${p.y - 100 * p.s}) scale(${p.s})`}>
-              <d.Art />
+            <G key={p.uid}>
+              {editing ? (
+                <Ellipse cx={p.x} cy={p.y + 2} rx={36 * sc} ry={8 * sc} fill={selected === p.uid ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.25)'} />
+              ) : null}
+              <G transform={`translate(${p.x - 50 * sc} ${p.y - 100 * sc}) scale(${sc})`}>
+                <d.Art />
+              </G>
             </G>
           );
         })}
       </Svg>
-      {/* tappable decoration spots */}
-      {onSlot
-        ? SLOT_POS.map((p, i) => (
-            <Pressable
-              key={i}
-              onPress={() => onSlot(i)}
-              style={{
-                position: 'absolute',
-                left: `${((p.x - 28) / SCENE_W) * 100}%`,
-                top: `${((p.y - 70 * p.s - 14) / SCENE_H) * 100}%`,
-                width: `${(56 / SCENE_W) * 100}%`,
-                height: `${((70 * p.s + 20) / SCENE_H) * 100}%`,
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-              }}
-            >
-              {!data.slots[i] ? (
-                <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' }}>
-                  <T v="small" style={{ fontWeight: '800', color: C.lilacDeep, lineHeight: 16 }}>+</T>
-                </View>
-              ) : null}
-            </Pressable>
-          ))
-        : null}
       {/* the otter sits on top of the rock */}
       <View pointerEvents="none" style={{ position: 'absolute', left: '50%', marginLeft: -80, top: `${((298 - 74) / SCENE_H) * 100}%` }}>
         <Floaty>
           <Otter size={160} bag />
         </Floaty>
       </View>
+      {editing ? <View {...pan.panHandlers} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, touchAction: 'none' } as object} /> : null}
     </View>
   );
 }
 
 export default function Home({ onSettings, goTab }: { onSettings: () => void; goTab: (t: string) => void }) {
   const data = useData();
-  const [slot, setSlot] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [sel, setSel] = useState<string | null>(null);
   const [shop, setShop] = useState(false);
   const [handOut, setHandOut] = useState(false);
   const [envId, setEnvId] = useState('');
@@ -99,12 +136,15 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
           <T v="title">{data.otterName}'s city</T>
-          <T v="small">Tap a spot to decorate</T>
+          <T v="small">{editing ? 'Drag decorations along the sand' : 'Your underwater city'}</T>
         </View>
         <Pressable onPress={() => setShop(true)} style={{ marginRight: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#fff', borderRadius: 99, paddingVertical: 7, paddingHorizontal: 12 }}>
             <Pearl size={18} />
             <T v="h2">{pearlsAvailable(data)}</T>
+            <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.lilac, alignItems: 'center', justifyContent: 'center' }}>
+              <T v="small" style={{ fontWeight: '800', color: C.lilacDeep, lineHeight: 16 }}>+</T>
+            </View>
           </View>
         </Pressable>
         <Pressable onPress={onSettings} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
@@ -112,7 +152,33 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
         </Pressable>
       </View>
 
-      <Scene onSlot={setSlot} />
+      <Scene editing={editing} selected={sel} onSelect={setSel} />
+      {editing ? (
+        <Card tint="#EAF6F8">
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <T v="h2" style={{ flex: 1 }}>Edit city · {data.placed.length}/{MAX_PLACED}</T>
+            <Btn small label="Done" onPress={() => { setEditing(false); setSel(null); }} />
+          </View>
+          <T v="small">Drag a decoration anywhere along the sand. Tap one to pick it up, then you can put it back in your bag to swap it for something else.</T>
+          {sel && data.placed.some((p) => p.uid === sel) ? (
+            <Btn tone="soft" label={`Put ${decorById(data.placed.find((p) => p.uid === sel)!.id)?.name ?? 'it'} back in the bag`} onPress={() => { removePlacedItem(sel); setSel(null); }} />
+          ) : null}
+          {DECOR.filter((d) => bagCount(data, d.id) > 0).map((d) => (
+            <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <DecorIcon id={d.id} size={44} />
+              <T v="body" style={{ flex: 1 }}>{d.name} · {bagCount(data, d.id)} in bag</T>
+              <Btn small tone="mint" label="Place" disabled={data.placed.length >= MAX_PLACED} onPress={() => placeDecorItem(d.id, 180, 468)} />
+            </View>
+          ))}
+          {data.placed.length >= MAX_PLACED ? <T v="tiny">The city is full. Put one back in the bag to place another.</T> : null}
+          {DECOR.every((d) => bagCount(data, d.id) === 0) ? <T v="tiny">Your bag is empty. Tap the + by your pearls to buy more.</T> : null}
+        </Card>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <T v="small" style={{ flex: 1 }}>{data.placed.length}/{MAX_PLACED} decorations in the city</T>
+          <Btn small tone="soft" label="Edit city" onPress={() => setEditing(true)} />
+        </View>
+      )}
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} tint="#FFF9E3">
         <Shell size={40} />
@@ -197,7 +263,7 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
         })}
       </Card>
 
-      <DecorSheet visible={shop || slot !== null} slot={slot} onClose={() => { setShop(false); setSlot(null); }} />
+      <DecorSheet visible={shop} onClose={() => setShop(false)} />
       <Sheet visible={fix} onClose={() => setFix(false)} title="Fix the pouch">
         <T v="small">Type how many shells should be in the pouch right now. It changes only the pouch, not your envelopes or goals.</T>
         <Field label="Shells in pouch" value={fixAmt} onChangeText={setFixAmt} keyboardType="decimal-pad" />

@@ -2,7 +2,7 @@
 // Soft 3D look like the otter: smooth gradients, a light spot on top, tiny square eyes, no outlines.
 import React from 'react';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { SoftDefs, TurtleArt } from './art';
+import { FishArt, JellyArt, SoftDefs, TurtleArt } from './art';
 
 const Eye = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => (
   <G>
@@ -208,8 +208,11 @@ const Narwhal: Art = () => (
 );
 
 const Turtle = () => <TurtleArt />;
+const Goldfish = () => <FishArt />;
+const Jelly = () => <JellyArt />;
 
 export const FRIENDS: Friend[] = [
+  { id: 'f-fish', name: 'Goldfish', cost: 2, w: 64, h: 40, size: 46, Art: Goldfish },
   { id: 'f-clown', name: 'Clownfish', cost: 3, w: 70, h: 50, size: 52, Art: Clown },
   { id: 'f-bluetang', name: 'Blue Tang', cost: 4, w: 72, h: 50, size: 56, Art: BlueTang },
   { id: 'f-yellowtang', name: 'Yellow Tang', cost: 4, w: 74, h: 50, size: 54, Art: YellowTang },
@@ -217,6 +220,7 @@ export const FRIENDS: Friend[] = [
   { id: 'f-boxfish', name: 'Boxfish', cost: 6, w: 72, h: 50, size: 52, Art: Boxfish },
   { id: 'f-angel', name: 'Angelfish', cost: 7, w: 72, h: 60, size: 58, Art: Angel },
   { id: 'f-seahorse', name: 'Seahorse', cost: 8, w: 60, h: 72, size: 36, Art: Seahorse },
+  { id: 'f-jelly', name: 'Jellyfish', cost: 6, w: 50, h: 70, size: 40, Art: Jelly },
   { id: 'f-octopus', name: 'Octopus', cost: 10, w: 68, h: 72, size: 56, Art: Octopus },
   { id: 'f-turtle', name: 'Sea Turtle', cost: 12, w: 90, h: 56, size: 84, Art: Turtle },
   { id: 'f-manta', name: 'Manta Ray', cost: 14, w: 120, h: 66, size: 110, Art: Manta },
