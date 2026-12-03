@@ -1,58 +1,28 @@
 // The underwater city: otter, decorations, pouch, envelopes, upcoming whale visits.
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { G } from 'react-native-svg';
 import { Otter, Pearl, SCENE_H, SCENE_W, SLOT_POS, SceneBackdrop, Shell, decorById } from './art';
+import { Ambient, Floaty } from './Ambient';
 import DecorSheet from './Decor';
 import { adjustPouch, allocateToEnvelope, useData } from './db';
 import { Bar, Btn, Card, EmojiBadge, ErrorText, Field, Sheet, T, parseMoney } from './kit';
-import { billReserved, daysBetween, envelopeBalance, fmtMoney, goalPlan, goalSaved, pearlsAvailable, pouch, todayStr, upcomingVisits } from './logic';
+import { billReserved, daysBetween, envelopeBalance, fmtMoney, goalPlan, goalSaved, pearlsAvailable, pearlsEarned, pouch, todayStr, upcomingVisits } from './logic';
 import { C } from './theme';
 
-function Bubble({ left, delay, size }: { left: number; delay: number; size: number }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(v, { toValue: 1, duration: 7000, delay, easing: Easing.linear, useNativeDriver: false })
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [v, delay]);
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left: `${left}%`,
-        width: size,
-        height: size,
-        borderRadius: size,
-        backgroundColor: 'rgba(255,255,255,0.55)',
-        top: v.interpolate({ inputRange: [0, 1], outputRange: ['88%', '-6%'] }),
-        opacity: v.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, 1, 1, 0] }),
-      }}
-    />
-  );
-}
+/** The reef grows as the otter earns pearls: a bare rock at first, lush later. */
+const REEF_AT = [0, 3, 8, 15, 24, 36];
+const reefCount = (earned: number) => REEF_AT.filter((n) => earned >= n && n > 0).length;
 
-export function Scene({ onSlot, children }: { onSlot?: (i: number) => void; children?: React.ReactNode }) {
+export function Scene({ onSlot }: { onSlot?: (i: number) => void }) {
   const data = useData();
-  const bob = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(bob, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
-        Animated.timing(bob, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [bob]);
-
   return (
     <View style={{ width: '100%', aspectRatio: SCENE_W / SCENE_H, borderRadius: 26, overflow: 'hidden', backgroundColor: C.waterTop }}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${SCENE_W} ${SCENE_H}`} style={{ position: 'absolute' }}>
-        <SceneBackdrop />
+        <SceneBackdrop reef={reefCount(pearlsEarned(data))} />
+      </Svg>
+      <Ambient />
+      <Svg width="100%" height="100%" viewBox={`0 0 ${SCENE_W} ${SCENE_H}`} style={{ position: 'absolute', pointerEvents: 'none' }}>
         {data.slots.map((id, i) => {
           const d = decorById(id);
           if (!d) return null;
@@ -64,10 +34,6 @@ export function Scene({ onSlot, children }: { onSlot?: (i: number) => void; chil
           );
         })}
       </Svg>
-      <Bubble left={12} delay={0} size={10} />
-      <Bubble left={34} delay={2200} size={7} />
-      <Bubble left={58} delay={4100} size={12} />
-      <Bubble left={80} delay={1200} size={8} />
       {/* tappable decoration spots */}
       {onSlot
         ? SLOT_POS.map((p, i) => (
@@ -92,18 +58,12 @@ export function Scene({ onSlot, children }: { onSlot?: (i: number) => void; chil
             </Pressable>
           ))
         : null}
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: '37%',
-          top: '38%',
-          transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }],
-        }}
-      >
-        <Otter size={96} bag />
-      </Animated.View>
-      {children}
+      {/* the otter sits on top of the rock */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: '50%', marginLeft: -52, top: `${((286 - 98) / SCENE_H) * 100}%` }}>
+        <Floaty>
+          <Otter size={104} bag />
+        </Floaty>
+      </View>
     </View>
   );
 }

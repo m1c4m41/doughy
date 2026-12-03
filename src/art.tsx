@@ -306,57 +306,156 @@ export function DecorIcon({ id, size = 64 }: { id: string; size?: number }) {
 // ---------- the underwater scene ----------
 
 export const SCENE_W = 360;
-export const SCENE_H = 340;
+export const SCENE_H = 500;
 
 /** Where each of the 8 decoration spots sits in the scene (x center, y on the sand, scale). */
 export const SLOT_POS: { x: number; y: number; s: number }[] = [
-  { x: 38, y: 306, s: 0.74 },
-  { x: 97, y: 312, s: 0.7 },
-  { x: 156, y: 304, s: 0.82 },
-  { x: 215, y: 312, s: 0.7 },
-  { x: 274, y: 304, s: 0.82 },
-  { x: 326, y: 314, s: 0.66 },
-  { x: 86, y: 170, s: 0.85 },
-  { x: 282, y: 140, s: 0.85 },
+  { x: 40, y: 452, s: 0.78 },
+  { x: 100, y: 466, s: 0.74 },
+  { x: 160, y: 474, s: 0.84 },
+  { x: 220, y: 474, s: 0.84 },
+  { x: 280, y: 466, s: 0.74 },
+  { x: 328, y: 452, s: 0.78 },
+  { x: 76, y: 250, s: 0.9 },
+  { x: 292, y: 205, s: 0.9 },
 ];
 
-export function SceneBackdrop() {
+/** A bushy clump of coral, drawn in a 70 x 80 box with its base at the bottom middle. */
+function Cluster({ x, y, s = 1, a, b, c }: { x: number; y: number; s?: number; a: string; b: string; c: string }) {
+  return (
+    <G transform={`translate(${x - 35 * s} ${y - 80 * s}) scale(${s})`}>
+      <Path d="M35 80 Q30 56 14 40 M35 80 Q36 50 34 22 M35 80 Q42 58 58 36" stroke={a} strokeWidth={7} fill="none" strokeLinecap="round" />
+      <Path d="M24 56 Q16 52 10 56 M46 54 Q54 48 62 52 M34 40 Q28 32 24 24" stroke={a} strokeWidth={5} fill="none" strokeLinecap="round" />
+      <Circle cx={14} cy={38} r={6} fill={b} />
+      <Circle cx={34} cy={20} r={7} fill={b} />
+      <Circle cx={58} cy={34} r={6} fill={b} />
+      <Circle cx={12} cy={36} r={2} fill="#fff" opacity={0.7} />
+      <Circle cx={32} cy={17} r={2.4} fill="#fff" opacity={0.7} />
+      <Circle cx={56} cy={32} r={2} fill="#fff" opacity={0.7} />
+      <Path d="M44 80 Q38 64 48 58 Q58 64 54 80 Z" fill={c} opacity={0.9} />
+      <Ellipse cx={35} cy={80} rx={26} ry={5} fill="#000" opacity={0.08} />
+    </G>
+  );
+}
+
+export function SceneBackdrop({ reef = 6 }: { reef?: number }) {
   return (
     <G>
       <Defs>
         <LinearGradient id="water" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#DDF4F7" />
-          <Stop offset="0.55" stopColor="#C6E0F5" />
-          <Stop offset="1" stopColor="#D3CBF3" />
+          <Stop offset="0" stopColor="#9887EE" />
+          <Stop offset="0.3" stopColor="#6FA3EB" />
+          <Stop offset="0.62" stopColor="#5DC2E6" />
+          <Stop offset="1" stopColor="#8FE0D8" />
         </LinearGradient>
         <LinearGradient id="ray" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.55} />
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.5} />
           <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id="rock" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#E6E1F8" />
+          <Stop offset="0.6" stopColor="#BDB4E4" />
+          <Stop offset="1" stopColor="#9488CC" />
+        </LinearGradient>
+        <LinearGradient id="sandg" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFF0D9" />
+          <Stop offset="1" stopColor="#F3D3AE" />
+        </LinearGradient>
+        <LinearGradient id="hill" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#7C8FE8" stopOpacity={0.55} />
+          <Stop offset="1" stopColor="#6CC3E4" stopOpacity={0.1} />
         </LinearGradient>
       </Defs>
       <Rect x={0} y={0} width={SCENE_W} height={SCENE_H} fill="url(#water)" />
-      <Polygon points="40,0 90,0 150,260 60,260" fill="url(#ray)" />
-      <Polygon points="150,0 190,0 250,260 190,260" fill="url(#ray)" opacity={0.7} />
-      <Polygon points="250,0 290,0 330,260 280,260" fill="url(#ray)" opacity={0.6} />
-      {/* faraway kelp and a hazy castle */}
-      <G opacity={0.35}>
-        <Path d="M24 300 Q10 260 26 232 Q40 206 24 176" stroke="#A9E1C4" strokeWidth={10} fill="none" strokeLinecap="round" />
-        <Path d="M330 300 Q344 266 328 240 Q314 214 330 190" stroke="#A9E1C4" strokeWidth={10} fill="none" strokeLinecap="round" />
-        <G transform="translate(120 190) scale(1.1)">
-          <Rect x={10} y={30} width={14} height={50} fill="#B9AFE6" />
-          <Rect x={28} y={14} width={22} height={66} fill="#B9AFE6" />
-          <Rect x={54} y={30} width={14} height={50} fill="#B9AFE6" />
-          <Polygon points="6,30 17,12 28,30" fill="#E7B7D3" />
-          <Polygon points="26,14 39,-8 52,14" fill="#E7B7D3" />
-          <Polygon points="50,30 61,12 72,30" fill="#E7B7D3" />
-        </G>
+      <Polygon points="30,0 96,0 170,380 50,380" fill="url(#ray)" />
+      <Polygon points="140,0 190,0 280,380 190,380" fill="url(#ray)" opacity={0.7} />
+      <Polygon points="236,0 292,0 372,380 300,380" fill="url(#ray)" opacity={0.55} />
+      {/* faraway hills and a hazy castle */}
+      <Path d="M0 360 Q50 300 110 340 Q170 290 240 336 Q300 296 360 330 L360 470 L0 470 Z" fill="url(#hill)" />
+      <G opacity={0.28} transform="translate(238 250)">
+        <Rect x={0} y={30} width={14} height={60} fill="#C9C0F2" />
+        <Rect x={18} y={10} width={22} height={80} fill="#C9C0F2" />
+        <Rect x={44} y={34} width={14} height={56} fill="#C9C0F2" />
+        <Polygon points="-4,30 7,10 18,30" fill="#F2B8D8" />
+        <Polygon points="16,10 29,-14 42,10" fill="#F2B8D8" />
+        <Polygon points="40,34 51,14 62,34" fill="#F2B8D8" />
       </G>
+      {/* the big rock the otter sits on */}
+      <G>
+        <Path d="M96 452 Q92 380 124 330 Q140 296 168 290 Q196 284 214 304 Q246 332 262 384 Q272 424 268 452 Z" fill="url(#rock)" />
+        <Path d="M168 290 Q196 284 214 304 Q226 318 234 338 Q200 322 168 332 Q146 336 128 350 Q140 298 168 290 Z" fill="#fff" opacity={0.35} />
+        <Path d="M150 452 Q146 410 172 396 Q198 392 210 410 Q220 430 216 452 Z" fill="#6E63B4" opacity={0.55} />
+        <Path d="M160 452 Q158 424 176 414 Q196 410 204 424 Q210 438 206 452 Z" fill="#CFF5F0" opacity={0.7} />
+        <Ellipse cx={182} cy={300} rx={20} ry={5} fill="#fff" opacity={0.45} />
+        <Path d="M118 360 Q130 350 140 358 M236 372 Q246 364 254 372" stroke="#fff" strokeWidth={3} strokeLinecap="round" opacity={0.5} fill="none" />
+      </G>
+      {/* reef around the rock */}
+      {[
+        { x: 92, y: 430, s: 0.9, a: "#FF9FBD", b: "#FFD0DF", c: "#FFB7D0" },
+        { x: 128, y: 450, s: 0.7, a: "#7EDDB8", b: "#BDF2D9", c: "#9AE8C6" },
+        { x: 262, y: 438, s: 0.95, a: "#FFC88E", b: "#FFE3C0", c: "#FFD7A8" },
+        { x: 300, y: 452, s: 0.7, a: "#B7A6F5", b: "#DAD0FB", c: "#C9BCF8" },
+        { x: 36, y: 470, s: 0.75, a: "#7CCBF0", b: "#C2E8FB", c: "#A4DCF6" },
+        { x: 332, y: 470, s: 0.8, a: "#FF9FBD", b: "#FFD0DF", c: "#FFB7D0" },
+      ].slice(0, reef).map((c, i) => <Cluster key={i} {...c} />)}
       {/* sand */}
-      <Path d="M0 296 Q50 280 110 294 Q180 308 250 292 Q310 280 360 294 L360 340 L0 340 Z" fill="#FBE8D1" />
-      <Path d="M0 318 Q60 306 130 318 Q200 330 270 316 Q320 308 360 318 L360 340 L0 340 Z" fill="#F4D7B4" />
-      <Circle cx={30} cy={326} r={3} fill="#FFFFFF" opacity={0.6} />
-      <Circle cx={190} cy={330} r={2.5} fill="#FFFFFF" opacity={0.6} />
-      <Circle cx={320} cy={324} r={3} fill="#FFFFFF" opacity={0.6} />
+      <Path d="M0 462 Q60 446 130 460 Q200 474 270 458 Q320 448 360 460 L360 500 L0 500 Z" fill="url(#sandg)" />
+      <Path d="M0 486 Q70 474 150 486 Q230 498 300 484 Q336 478 360 484 L360 500 L0 500 Z" fill="#F0CCA4" opacity={0.7} />
+      <Circle cx={24} cy={488} r={3} fill="#fff" opacity={0.7} />
+      <Circle cx={196} cy={492} r={2.5} fill="#fff" opacity={0.7} />
+      <Circle cx={338} cy={486} r={3} fill="#fff" opacity={0.7} />
+    </G>
+  );
+}
+
+// ---------- swimming friends (used by the animated layer) ----------
+
+export function FishArt({ body = '#FFB27A', fin = '#FF8F66', belly = '#FFE3C8' }: { body?: string; fin?: string; belly?: string }) {
+  // drawn in a 64 x 40 box, facing right
+  return (
+    <G>
+      <Path d="M8 20 Q-2 8 2 4 Q16 10 18 20 Q16 30 2 36 Q-2 32 8 20 Z" fill={fin} />
+      <Ellipse cx={34} cy={20} rx={26} ry={16} fill={body} />
+      <Path d="M12 24 Q34 38 58 24 Q50 34 34 36 Q20 36 12 24 Z" fill={belly} opacity={0.85} />
+      <Path d="M26 6 Q34 -2 44 8 Q36 10 26 6 Z" fill={fin} />
+      <Path d="M30 24 Q36 32 44 26 Q40 22 30 24 Z" fill={fin} opacity={0.9} />
+      <Ellipse cx={30} cy={11} rx={12} ry={4} fill="#fff" opacity={0.4} />
+      <Circle cx={48} cy={17} r={4.4} fill="#3B3157" />
+      <Circle cx={49.6} cy={15.4} r={1.6} fill="#fff" />
+      <Path d="M56 24 Q52 27 48 25" stroke="#3B3157" strokeWidth={1.4} fill="none" strokeLinecap="round" />
+    </G>
+  );
+}
+
+export function JellyArt() {
+  // drawn in a 50 x 70 box
+  return (
+    <G>
+      <Path d="M25 56 Q22 64 26 70 M17 54 Q13 62 16 68 M33 54 Q37 62 34 68" stroke="#D9C8FA" strokeWidth={2.6} strokeLinecap="round" fill="none" />
+      <Path d="M3 38 Q3 6 25 6 Q47 6 47 38 Q40 44 33 38 Q25 46 17 38 Q10 44 3 38 Z" fill="#E4D6FC" opacity={0.92} />
+      <Ellipse cx={17} cy={16} rx={7} ry={3.4} fill="#fff" opacity={0.65} transform="rotate(-25 17 16)" />
+      <Circle cx={19} cy={28} r={2} fill="#4A3A68" />
+      <Circle cx={31} cy={28} r={2} fill="#4A3A68" />
+      <Path d="M22 33 Q25 36 28 33" stroke="#4A3A68" strokeWidth={1.4} fill="none" strokeLinecap="round" />
+      <Circle cx={13} cy={31} r={3} fill="#FFB8D0" opacity={0.7} />
+      <Circle cx={37} cy={31} r={3} fill="#FFB8D0" opacity={0.7} />
+    </G>
+  );
+}
+
+export function TurtleArt() {
+  // drawn in a 90 x 56 box, facing right
+  return (
+    <G>
+      <Ellipse cx={26} cy={44} rx={12} ry={6} fill="#9ADFB8" transform="rotate(20 26 44)" />
+      <Ellipse cx={60} cy={44} rx={12} ry={6} fill="#9ADFB8" transform="rotate(-20 60 44)" />
+      <Ellipse cx={14} cy={16} rx={14} ry={6} fill="#9ADFB8" transform="rotate(-28 14 16)" />
+      <Path d="M8 34 Q8 6 42 6 Q76 6 76 34 Q76 42 42 42 Q8 42 8 34 Z" fill="#7CCFA3" />
+      <Path d="M24 14 L42 8 L60 14 L58 30 L42 36 L26 30 Z" fill="#B8EBD0" opacity={0.7} />
+      <Path d="M42 8 V36 M24 14 L58 30 M60 14 L26 30" stroke="#7CCFA3" strokeWidth={1.6} fill="none" />
+      <Path d="M74 22 Q88 20 88 30 Q86 38 74 34 Z" fill="#9ADFB8" />
+      <Circle cx={82} cy={26} r={2.2} fill="#3B3157" />
+      <Ellipse cx={34} cy={10} rx={14} ry={3} fill="#fff" opacity={0.4} />
     </G>
   );
 }
