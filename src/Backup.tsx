@@ -10,7 +10,7 @@ async function shareOrDownload(json: string, name: string): Promise<string> {
   const nav = navigator as Navigator & { canShare?: (d: object) => boolean };
   if (nav.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: name });
+      await navigator.share({ files: [file] }); // no title/text: iOS would save those as a second file
       return 'File shared. Save it to Files or iCloud Drive.';
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return 'Cancelled.';

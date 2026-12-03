@@ -368,7 +368,7 @@ export async function importData(json: string): Promise<number> {
   try {
     parsed = JSON.parse(json);
   } catch {
-    throw new Error('That file is not a valid backup.');
+    throw new Error('That file is not a valid backup. Pick the .json file named doughy-backup or doughy-transfer.');
   }
   if (!parsed || parsed.app !== 'budget' || !Array.isArray(parsed.txns)) throw new Error('That file is not a doughy backup.');
   const bad = parsed.txns.some((t: any) => !(t && L.isDateStr(t.date) && isStr(t.description) && isNum(t.amount) && isStr(t.category)));
