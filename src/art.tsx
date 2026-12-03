@@ -391,16 +391,8 @@ export function SceneBackdrop({ reef = 6 }: { reef?: number }) {
       <Polygon points="30,0 96,0 170,380 50,380" fill="url(#ray)" />
       <Polygon points="140,0 190,0 280,380 190,380" fill="url(#ray)" opacity={0.7} />
       <Polygon points="236,0 292,0 372,380 300,380" fill="url(#ray)" opacity={0.55} />
-      {/* faraway hills and a hazy castle */}
+      {/* faraway hills */}
       <Path d="M0 360 Q50 300 110 340 Q170 290 240 336 Q300 296 360 330 L360 470 L0 470 Z" fill="url(#hill)" />
-      <G opacity={0.28} transform="translate(238 250)">
-        <Rect x={0} y={30} width={14} height={60} fill="#C9C0F2" />
-        <Rect x={18} y={10} width={22} height={80} fill="#C9C0F2" />
-        <Rect x={44} y={34} width={14} height={56} fill="#C9C0F2" />
-        <Polygon points="-4,30 7,10 18,30" fill="#F2B8D8" />
-        <Polygon points="16,10 29,-14 42,10" fill="#F2B8D8" />
-        <Polygon points="40,34 51,14 62,34" fill="#F2B8D8" />
-      </G>
       {/* the big rock the otter sits on */}
       <G>
         <Path d="M96 452 Q92 380 124 330 Q140 296 168 290 Q196 284 214 304 Q246 332 262 384 Q272 424 268 452 Z" fill="url(#rock)" />

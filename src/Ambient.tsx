@@ -3,7 +3,7 @@
 import React, { createElement, ReactNode, useEffect } from 'react';
 import { Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { FishArt, JellyArt, TurtleArt, Whale } from './art';
+import { Whale } from './art';
 import { useData } from './db';
 import { FRIENDS } from './friends';
 import { todayStr } from './logic';
@@ -70,25 +70,12 @@ function Kelp({ side, h, c1, c2, delay }: { side: 'left' | 'right'; h: string; c
   );
 }
 
-const FISH: { body: string; fin: string; belly: string }[] = [
-  { body: '#FFB27A', fin: '#FF8F66', belly: '#FFE3C8' },
-  { body: '#FF9FBD', fin: '#F5799F', belly: '#FFD9E5' },
-  { body: '#7FB7F2', fin: '#5C93DE', belly: '#D3E8FC' },
-  { body: '#FFE27A', fin: '#F5C84F', belly: '#FFF4C6' },
-  { body: '#B9A6F5', fin: '#977FE6', belly: '#E4DAFC' },
-];
-
 export function Ambient() {
   useStyles();
   const data = useData();
   if (Platform.OS !== 'web') return null;
   const t = todayStr();
   const whaleDay = data.bills.some((b) => b.nextDate <= t) || data.ledger.some((l) => l.kind === 'bill' && l.date === t);
-  const fish = (i: number, w: number) => (
-    <Svg width={w} height={(w * 40) / 64} viewBox="0 0 64 40">
-      <FishArt {...FISH[i % FISH.length]} />
-    </Svg>
-  );
   return (
     <>
       {/* on whale day the whale floats about in the background */}
@@ -98,19 +85,6 @@ export function Ambient() {
       {box({ left: 0, top: 0, width: '100%', height: '100%', animation: 'dg-pulse 7s ease-in-out infinite', background: 'radial-gradient(ellipse at 40% -10%, rgba(255,255,255,.28), rgba(255,255,255,0) 60%)' })}
       <Kelp side="left" h="46%" c1="#79D6A6" c2="#5CBF92" delay={0} />
       <Kelp side="right" h="52%" c1="#6FD0B4" c2="#9BE6C4" delay={1.4} />
-      {/* fish schools at different depths */}
-      <Swimmer top="14%" dir="r" dur={26} delay={3} size={44}>{fish(0, 44)}</Swimmer>
-      <Swimmer top="17%" dir="r" dur={26} delay={5} size={34}>{fish(0, 34)}</Swimmer>
-      <Swimmer top="30%" dir="l" dur={34} delay={11} size={52}>{fish(1, 52)}</Swimmer>
-      <Swimmer top="42%" dir="r" dur={30} delay={8} size={40}>{fish(2, 40)}</Swimmer>
-      <Swimmer top="46%" dir="r" dur={30} delay={10} size={30}>{fish(2, 30)}</Swimmer>
-      <Swimmer top="55%" dir="l" dur={40} delay={2} size={36}>{fish(3, 36)}</Swimmer>
-      <Swimmer top="62%" dir="r" dur={36} delay={16} size={46}>{fish(4, 46)}</Swimmer>
-      <Swimmer top="24%" dir="l" dur={60} delay={30} size={84}>
-        <Svg width={84} height={52} viewBox="0 0 90 56">
-          <TurtleArt />
-        </Svg>
-      </Swimmer>
       {/* friends the otter bought */}
       {FRIENDS.filter((f) => data.ownedDecor.includes(f.id)).map((f, i) => {
         let h = 0;
@@ -124,11 +98,6 @@ export function Ambient() {
           </Swimmer>
         );
       })}
-      {/* jellies drifting up and down */}
-      {box({ left: '14%', top: '36%', animation: 'dg-float 5s ease-in-out infinite alternate' },
-        <Svg width={46} height={64} viewBox="0 0 50 70"><JellyArt /></Svg>)}
-      {box({ left: '78%', top: '50%', animation: 'dg-float 6.5s ease-in-out -2s infinite alternate' },
-        <Svg width={34} height={48} viewBox="0 0 50 70"><JellyArt /></Svg>)}
       {/* bubbles and sparkles */}
       <Sparkle left="10%" bottom="6%" dur={9} delay={0} size={9} bubble />
       <Sparkle left="26%" bottom="4%" dur={12} delay={4} size={6} bubble />
