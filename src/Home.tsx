@@ -173,12 +173,7 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
           {data.placed.length >= MAX_PLACED ? <T v="tiny">The city is full. Put one back in the bag to place another.</T> : null}
           {DECOR.every((d) => bagCount(data, d.id) === 0) ? <T v="tiny">Your bag is empty. Tap the + by your pearls to buy more.</T> : null}
         </Card>
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <T v="small" style={{ flex: 1 }}>{data.placed.length}/{MAX_PLACED} decorations in the city</T>
-          <Btn small tone="soft" label="Edit city" onPress={() => setEditing(true)} />
-        </View>
-      )}
+      ) : null}
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} tint="#FFF9E3">
         <Shell size={40} />
@@ -263,7 +258,7 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
         })}
       </Card>
 
-      <DecorSheet visible={shop} onClose={() => setShop(false)} />
+      <DecorSheet visible={shop} onClose={() => setShop(false)} onEdit={() => { setShop(false); setEditing(true); }} />
       <Sheet visible={fix} onClose={() => setFix(false)} title="Fix the pouch">
         <T v="small">Type how many shells should be in the pouch right now. It changes only the pouch, not your envelopes or goals.</T>
         <Field label="Shells in pouch" value={fixAmt} onChangeText={setFixAmt} keyboardType="decimal-pad" />

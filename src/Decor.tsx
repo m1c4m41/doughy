@@ -8,7 +8,7 @@ import { Btn, Card, ErrorText, Segmented, Sheet, T } from './kit';
 import { ownedCount, pearlsAvailable } from './logic';
 import { MAX_PLACED } from './types';
 
-export default function DecorSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export default function DecorSheet({ visible, onClose, onEdit }: { visible: boolean; onClose: () => void; onEdit?: () => void }) {
   const data = useData();
   const [err, setErr] = useState('');
   const [tab, setTab] = useState<'decor' | 'friends'>('decor');
@@ -25,6 +25,7 @@ export default function DecorSheet({ visible, onClose }: { visible: boolean; onC
         <Pearl size={22} />
         <T v="h2">{pearls} pearls to spend</T>
       </View>
+      {onEdit ? <Btn tone="soft" label={`Edit city (${data.placed.length}/${MAX_PLACED} decorations)`} onPress={onEdit} /> : null}
       <T v="small">Save shells into a goal to earn pearls: 1 pearl for every 5 shells, plus 10 bonus pearls when you finish a goal, and 5 while you spend under 30% of a month's income.</T>
       <Segmented options={[{ value: 'decor', label: 'Decorations' }, { value: 'friends', label: 'Sea friends' }]} value={tab} onChange={setTab} />
       <ErrorText>{err}</ErrorText>
