@@ -6,7 +6,7 @@ import { Otter, Pearl, SCENE_H, SCENE_W, SLOT_POS, SceneBackdrop, Shell, decorBy
 import DecorSheet from './Decor';
 import { adjustPouch, allocateToEnvelope, useData } from './db';
 import { Bar, Btn, Card, EmojiBadge, ErrorText, Field, Sheet, T, parseMoney } from './kit';
-import { envelopeBalance, fmtMoney, pearlsAvailable, pouch, todayStr, daysBetween, upcomingVisits } from './logic';
+import { billReserved, daysBetween, envelopeBalance, fmtMoney, goalPlan, goalSaved, pearlsAvailable, pouch, todayStr, upcomingVisits } from './logic';
 import { C } from './theme';
 
 function Bubble({ left, delay, size }: { left: number; delay: number; size: number }) {
@@ -163,25 +163,33 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
         <Btn small label="Hand out" disabled={data.envelopes.length === 0 || free <= 0} onPress={() => { setErr(''); setHandOut(true); }} />
       </Card>
 
-      {upcoming.length > 0 ? (
-        <Card>
-          <T v="h2">🐋 The whale is coming</T>
-          {upcoming.map((u, i) => {
-            const d = daysBetween(today, u.date);
-            return (
-              <View key={u.bill.id + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <T v="body" style={{ fontSize: 20 }}>{u.bill.emoji}</T>
-                <T v="body" style={{ flex: 1 }}>{u.bill.name}</T>
-                <T v="small">{d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`}</T>
-                <T v="body" style={{ fontWeight: '700' }}>{fmtMoney(u.bill.amount)}</T>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <T v="h2" style={{ flex: 1 }}>🐋 The whale</T>
+          <Btn small tone="ghost" label="Manage" onPress={() => goTab('whale')} />
+        </View>
+        {data.bills.length === 0 ? <T v="small">No recurring bills yet. Add some in the Whale tab.</T> : null}
+        {[...data.bills].sort((a, b) => (a.nextDate < b.nextDate ? -1 : 1)).map((b) => {
+          const d = daysBetween(today, b.nextDate);
+          const set = billReserved(data, b.id);
+          return (
+            <View key={b.id} style={{ gap: 5 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <EmojiBadge emoji={b.emoji} color={C.sky} size={34} />
+                <View style={{ flex: 1 }}>
+                  <T v="body">{b.name}</T>
+                  <T v="tiny">{d <= 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`} · {fmtMoney(set)} set aside</T>
+                </View>
+                <T v="body" style={{ fontWeight: '700' }}>{fmtMoney(b.amount)}</T>
               </View>
-            );
-          })}
-          {free < upcoming.reduce((s, u) => s + u.bill.amount, 0) ? (
-            <T v="small" style={{ color: C.danger }}>The pouch is a little light for these. Keep some shells back!</T>
-          ) : null}
-        </Card>
-      ) : null}
+              <Bar pct={set / b.amount} color={C.skyDeep} height={7} />
+            </View>
+          );
+        })}
+        {upcoming.length > 0 && free < upcoming.reduce((s, u) => s + Math.max(0, u.bill.amount - billReserved(data, u.bill.id)), 0) ? (
+          <T v="small" style={{ color: C.danger }}>The pouch is a little light for the next visits. Keep some shells back!</T>
+        ) : null}
+      </Card>
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -198,6 +206,31 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
                 <T v="body" style={{ flex: 1 }}>{e.name}</T>
                 <T v="body" style={{ fontWeight: '700', color: bal < 0 ? C.danger : C.ink }}>{fmtMoney(bal)}</T>
               </View>
+            </View>
+          );
+        })}
+      </Card>
+
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <T v="h2" style={{ flex: 1 }}>🌟 Saving up</T>
+          <Btn small tone="ghost" label="Manage" onPress={() => goTab('goals')} />
+        </View>
+        {data.goals.length === 0 ? <T v="small">No goals yet. Add one in the Save up tab to earn pearls.</T> : null}
+        {data.goals.map((g) => {
+          const saved = goalSaved(data, g.id);
+          const p = goalPlan(g, saved, today);
+          return (
+            <View key={g.id} style={{ gap: 5 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <EmojiBadge emoji={g.emoji} color={C.lilac} size={34} />
+                <View style={{ flex: 1 }}>
+                  <T v="body">{g.name}</T>
+                  <T v="tiny">by {g.deadline}{p.status === 'behind' ? ' · a little behind' : p.status === 'overdue' ? ' · past its date' : ''}</T>
+                </View>
+                <T v="small" style={{ fontWeight: '700' }}>{fmtMoney(saved)} / {fmtMoney(g.target)}</T>
+              </View>
+              <Bar pct={p.pct} color={C.lilacDeep} height={7} />
             </View>
           );
         })}
