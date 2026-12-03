@@ -122,14 +122,29 @@ function loadPlaidScript(): Promise<void> {
 async function openLink(linkToken: string, receivedRedirectUri?: string): Promise<string | null> {
   await loadPlaidScript();
   const Plaid = (window as unknown as { Plaid: any }).Plaid;
-  return new Promise((resolve) => {
-    const handler = Plaid.create({
-      token: linkToken,
-      receivedRedirectUri,
-      onSuccess: (publicToken: string) => resolve(publicToken),
-      onExit: () => resolve(null),
-    });
-    handler.open();
+  return new Promise((resolve, reject) => {
+    try {
+      const handler = Plaid.create({
+        token: linkToken,
+        receivedRedirectUri,
+        onSuccess: (publicToken: string) => resolve(publicToken),
+        onExit: (err: { error_code?: string; error_message?: string; display_message?: string } | null) => {
+          if (err) {
+            // Surface Plaid's own explanation instead of a silent "cancelled".
+            reject(
+              new Error(
+                `Plaid: ${err.display_message || err.error_message || 'error'}${err.error_code ? ` (${err.error_code})` : ''}`
+              )
+            );
+          } else {
+            resolve(null);
+          }
+        },
+      });
+      handler.open();
+    } catch (e) {
+      reject(e instanceof Error ? e : new Error(String(e)));
+    }
   });
 }
 
