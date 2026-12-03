@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { exportData, getData, importData } from './db';
 import { exportItems, importItems } from './plaid';
 import { confirmDestructive } from './ui';
+
+const BUILD = '2026-12-03.4';
 
 async function shareOrDownload(json: string, name: string): Promise<string> {
   const file = new File([json], name, { type: 'application/json' });
@@ -36,6 +38,7 @@ function contents() {
 
 export default function Backup({ onChanged }: { onChanged: () => void }) {
   const [status, setStatus] = useState('');
+  const [pasted, setPasted] = useState('');
   const day = new Date().toISOString().slice(0, 10);
 
   const doExport = async (withBank: boolean) => {
@@ -53,36 +56,61 @@ export default function Backup({ onChanged }: { onChanged: () => void }) {
     }
   };
 
+  const restoreText = (text: string) => {
+    let plaid: unknown;
+    try {
+      plaid = JSON.parse(text).plaid;
+    } catch {
+      // importData reports the problem below
+    }
+    confirmDestructive(
+      'Restore this backup?',
+      'This replaces everything currently in the app with the backup.' +
+        (Array.isArray(plaid) && plaid.length ? ' It also restores the bank connection.' : ''),
+      'Restore',
+      async () => {
+        try {
+          await importData(text);
+          const banks = importItems(plaid);
+          setStatus(`Restored ${contents()}${banks ? `, plus ${banks} bank connection${banks > 1 ? 's' : ''}` : ''}.`);
+          setPasted('');
+          onChanged();
+        } catch (e) {
+          setStatus(`${e instanceof Error ? e.message : String(e)} (${text.length} characters read)`);
+        }
+      }
+    );
+  };
+
   const doRestore = async () => {
     try {
       const pick = await DocumentPicker.getDocumentAsync({ type: ['application/json', '*/*'], copyToCacheDirectory: true });
       if (pick.canceled) return;
-      const text = await (pick.assets[0].file as Blob).text();
-      let plaid: unknown;
-      try {
-        plaid = JSON.parse(text).plaid;
-      } catch {
-        // importData reports the problem below
-      }
-      confirmDestructive(
-        'Restore this file?',
-        'This replaces everything currently in the app with the file.' +
-          (Array.isArray(plaid) && plaid.length ? ' It also restores the bank connection.' : ''),
-        'Restore',
-        async () => {
-          try {
-            const n = await importData(text);
-            const banks = importItems(plaid);
-            void n;
-            setStatus(`Restored ${contents()}${banks ? `, plus ${banks} bank connection${banks > 1 ? 's' : ''}` : ''}.`);
-            onChanged();
-          } catch (e) {
-            setStatus(e instanceof Error ? e.message : String(e));
-          }
-        }
-      );
+      restoreText(await (pick.assets[0].file as Blob).text());
     } catch (e) {
       setStatus(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  // No files at all: copy the transfer as text, paste it on the other side.
+  const doCopy = async () => {
+    let text = '';
+    let n = 0;
+    try {
+      const parsed = JSON.parse(await exportData());
+      parsed.plaid = exportItems();
+      n = parsed.plaid.length;
+      text = JSON.stringify(parsed);
+      await navigator.clipboard.writeText(text);
+      setStatus(`Copied. It holds ${contents()}, plus ${n} bank connection${n === 1 ? '' : 's'}. Paste it somewhere safe (Notes) and clear the clipboard after.`);
+    } catch (e) {
+      if (text) {
+        // the browser refused the clipboard: show the text so it can be selected and copied by hand
+        setPasted(text);
+        setStatus(`Your browser would not copy automatically. The text is in the box below: tap it, Select All, then Copy. It holds ${contents()}, plus ${n} bank connection${n === 1 ? '' : 's'}.`);
+      } else {
+        setStatus(`Could not copy: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
   };
 
@@ -105,7 +133,22 @@ export default function Backup({ onChanged }: { onChanged: () => void }) {
       <Pressable style={[styles.button, styles.secondary]} onPress={doRestore}>
         <Text style={styles.buttonText}>Restore from file</Text>
       </Pressable>
+      <Text style={styles.muted}>Trouble with files? Copy everything as text instead, then paste it below on the other side.</Text>
+      <Pressable style={[styles.button, styles.secondary]} onPress={doCopy}>
+        <Text style={styles.buttonText}>Copy everything as text (with bank connection)</Text>
+      </Pressable>
+      <TextInput
+        value={pasted}
+        onChangeText={setPasted}
+        placeholder="Paste copied text here"
+        multiline
+        style={{ borderWidth: 1, borderColor: '#d1d5db', borderRadius: 10, padding: 10, minHeight: 60, maxHeight: 120 }}
+      />
+      <Pressable style={[styles.button, styles.secondary, !pasted.trim() && { opacity: 0.4 }]} disabled={!pasted.trim()} onPress={() => restoreText(pasted.trim())}>
+        <Text style={styles.buttonText}>Restore from pasted text</Text>
+      </Pressable>
       {status ? <Text style={styles.muted}>{status}</Text> : null}
+      <Text style={[styles.muted, { fontSize: 11 }]}>doughy build {BUILD}</Text>
     </View>
   );
 }
