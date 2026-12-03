@@ -218,7 +218,8 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <T v="h2" style={{ flex: 1 }}>🫙 Envelopes</T>
+          <T v="h2">🫙 Envelopes</T>
+          <T v="h2" style={{ flex: 1, marginLeft: 10 }}>{fmtMoney(data.envelopes.reduce((s, e) => s + envelopeBalance(data, e), 0))}</T>
           <Btn small tone="ghost" label="Manage" onPress={() => goTab('envelopes')} />
         </View>
         {data.envelopes.length === 0 ? <T v="small">No envelopes yet. Add some in the Envelopes tab.</T> : null}

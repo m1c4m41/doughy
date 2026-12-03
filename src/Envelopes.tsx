@@ -47,8 +47,8 @@ export default function Envelopes() {
       <T v="title">Envelopes</T>
       <Card tint="#FFF9E3" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Shell size={30} />
-        <T v="body" style={{ flex: 1 }}>Pouch (not in an envelope yet)</T>
-        <T v="h2">{fmtMoney(pouch(data))}</T>
+        <T v="body" style={{ flex: 1 }}>Total</T>
+        <T v="h2">{fmtMoney(data.envelopes.reduce((s, e) => s + envelopeBalance(data, e), 0))}</T>
       </Card>
       {data.envelopes.map((e) => {
         const alloc = envelopeAllocated(data, e.id);
