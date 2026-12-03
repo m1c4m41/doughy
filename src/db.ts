@@ -108,7 +108,7 @@ export function sanitize(raw: any): AppData {
       uid: isStr(p.uid) && !d.placed.some((q) => q.uid === p.uid) ? p.uid : uid('p'),
       id: p.id,
       x: Math.min(336, Math.max(24, p.x)),
-      y: Math.min(488, Math.max(444, p.y)),
+      y: Math.min(488, Math.max(458, p.y)),
     });
   }
   return d;

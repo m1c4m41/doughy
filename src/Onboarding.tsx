@@ -43,7 +43,7 @@ export default function Onboarding() {
         </View>
         {step === 0 ? (
           <>
-            <T v="title" style={{ textAlign: 'center' }}>Welcome to Doughy!</T>
+            <T v="title" style={{ textAlign: 'center' }}>Welcome to doughy!</T>
             <T v="body" style={{ textAlign: 'center', color: C.inkSoft }}>
               Meet your otter. Money you save becomes sea shells, and shells build a cozy underwater city. Every dollar is one shell.
             </T>

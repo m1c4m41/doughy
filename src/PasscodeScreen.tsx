@@ -48,7 +48,7 @@ export default function PasscodeScreen({ onUnlock }: { onUnlock: () => void }) {
   return (
     <SafeAreaView style={styles.screen}>
       <Otter size={190} />
-      <Text style={styles.title}>Doughy</Text>
+      <Text style={styles.title}>doughy</Text>
       <Text style={styles.muted}>{heading}</Text>
       <TextInput
         style={styles.input}

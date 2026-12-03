@@ -338,7 +338,7 @@ export const SLOT_POS: { x: number; y: number; s: number }[] = [
 ];
 
 /** Things look bigger the nearer to the front of the sand they stand. */
-export const sandScale = (y: number) => 0.7 + (0.2 * (y - 444)) / 44;
+export const sandScale = (y: number) => 0.7 + (0.2 * (y - 458)) / 30;
 
 export function SceneBackdrop() {
   return (
@@ -376,7 +376,7 @@ export function SceneBackdrop() {
       <Path d="M0 360 Q50 300 110 340 Q170 290 240 336 Q300 296 360 330 L360 470 L0 470 Z" fill="url(#hill)" />
       {/* the big rock the otter sits on */}
       <G>
-        <Path d="M96 452 Q92 380 124 330 Q140 296 168 290 Q196 284 214 304 Q246 332 262 384 Q272 424 268 452 Z" fill="url(#rock)" />
+        <Path d="M96 476 Q92 380 124 330 Q140 296 168 290 Q196 284 214 304 Q246 332 262 384 Q272 424 268 476 Z" fill="url(#rock)" />
         <Path d="M168 290 Q196 284 214 304 Q226 318 234 338 Q200 322 168 332 Q146 336 128 350 Q140 298 168 290 Z" fill="#fff" opacity={0.35} />
         <Path d="M150 452 Q146 410 172 396 Q198 392 210 410 Q220 430 216 452 Z" fill="#6E63B4" opacity={0.55} />
         <Path d="M160 452 Q158 424 176 414 Q196 410 204 424 Q210 438 206 452 Z" fill="#CFF5F0" opacity={0.7} />
@@ -384,7 +384,7 @@ export function SceneBackdrop() {
         <Path d="M118 360 Q130 350 140 358 M236 372 Q246 364 254 372" stroke="#fff" strokeWidth={3} strokeLinecap="round" opacity={0.5} fill="none" />
       </G>
       {/* sand */}
-      <Path d="M0 462 Q60 446 130 460 Q200 474 270 458 Q320 448 360 460 L360 500 L0 500 Z" fill="url(#sandg)" />
+      <Path d="M0 452 Q60 444 130 450 Q200 457 270 448 Q320 442 360 448 L360 500 L0 500 Z" fill="url(#sandg)" />
       <Path d="M0 486 Q70 474 150 486 Q230 498 300 484 Q336 478 360 484 L360 500 L0 500 Z" fill="#F0CCA4" opacity={0.7} />
       <Circle cx={24} cy={488} r={3} fill="#fff" opacity={0.7} />
       <Circle cx={196} cy={492} r={2.5} fill="#fff" opacity={0.7} />

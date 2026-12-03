@@ -70,7 +70,7 @@ export type LedgerEntry = {
 /** The city holds at most this many decorations at a time. */
 export const MAX_PLACED = 6;
 /** Where decorations may stand: along the sand. */
-export const SAND = { minX: 24, maxX: 336, minY: 444, maxY: 488 };
+export const SAND = { minX: 24, maxX: 336, minY: 458, maxY: 488 };
 /** Sea friends (ids start with f-) swim around the whole city; you can own as many as you like. */
 export const isFriend = (id: string) => id.startsWith('f-');
 export type Placed = { uid: string; id: string; x: number; y: number };

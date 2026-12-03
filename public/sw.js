@@ -1,6 +1,6 @@
 // Minimal offline cache: serve cached files first, refresh them in the background.
 // Only same-origin GET requests are cached, so nothing about your bank or data is stored here.
-const CACHE = 'budget-shell-v1';
+const CACHE = 'doughy-shell-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./'])));
