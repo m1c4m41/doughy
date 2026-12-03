@@ -87,6 +87,9 @@ r = await call('/diagnose', {}, ok);
 const dg = await r.json();
 assert.equal(dg.clientIdLength, 3);
 assert.equal(dg.secretLength, 3);
+assert.match(dg.clientIdFingerprint, /^[0-9a-f]{8}$/);
+assert.match(dg.secretFingerprint, /^[0-9a-f]{8}$/);
+assert.notEqual(dg.clientIdFingerprint, dg.secretFingerprint);
 assert.equal(JSON.stringify(dg).includes('"sec"'), false, 'no secret values leaked');
 assert.equal(JSON.stringify(dg).includes('"cid"'), false, 'no client id value leaked');
 // no APP_KEY configured: allowed browser origin passes; no origin or bad origin does not

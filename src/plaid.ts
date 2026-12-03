@@ -87,8 +87,13 @@ export async function testConnection(): Promise<string> {
       plaidEnv: string;
       clientIdLength: number;
       secretLength: number;
+      clientIdFingerprint?: string;
+      secretFingerprint?: string;
     }>('/diagnose');
-    const plaid = `Plaid mode: ${d.plaidEnv}, client ID ${d.clientIdLength} chars, secret ${d.secretLength} chars.`;
+    const fps = d.clientIdFingerprint
+      ? ` Fingerprints: client ${d.clientIdFingerprint}, secret ${d.secretFingerprint}.`
+      : '';
+    const plaid = `Plaid mode: ${d.plaidEnv}, client ID ${d.clientIdLength} chars, secret ${d.secretLength} chars.${fps}`;
     if (d.keyRequired === false) return `Server reachable. It does not require a sync key. ${plaid}`;
     if (d.keyRequired === true) return `Key accepted (${key.length} characters). ${plaid}`;
     return `Server reachable and accepted the request. ${plaid}`;

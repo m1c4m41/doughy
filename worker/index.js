@@ -76,7 +76,15 @@ const routes = {
   async '/diagnose'(env) {
     const cid = env.PLAID_CLIENT_ID || '';
     const sec = env.PLAID_SECRET || '';
+    // First 8 hex chars of SHA-256 of the trimmed value: lets you check "is this the same value
+    // I have?" without revealing anything usable.
+    const fp = async (s) => {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.trim()));
+      return Array.from(new Uint8Array(buf).slice(0, 4), (b) => b.toString(16).padStart(2, '0')).join('');
+    };
     return {
+      clientIdFingerprint: await fp(cid),
+      secretFingerprint: await fp(sec),
       keyRequired: !!env.APP_KEY,
       plaidEnv: env.PLAID_ENV || '(unset, using sandbox)',
       clientIdLength: cid.length,
