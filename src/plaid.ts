@@ -19,12 +19,15 @@ type WireTxn = {
   detail: string | null;
 };
 
+// Not a secret: the worker rejects every request that lacks your sync key.
+const DEFAULT_URL = 'https://doughy-sync.doughybudget.workers.dev';
+
 export function getConfig(): Cfg {
   try {
     const c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
-    return { url: c.url || '', key: c.key || '' };
+    return { url: c.url || DEFAULT_URL, key: c.key || '' };
   } catch {
-    return { url: '', key: '' };
+    return { url: DEFAULT_URL, key: '' };
   }
 }
 
