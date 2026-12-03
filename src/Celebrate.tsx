@@ -1,7 +1,7 @@
 // "The otter comes home from work" and "the whale collects" moments.
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
-import { Otter, Pearl, Shell, WhalePhoto } from './art';
+import { Otter, Pearl, Shell, Whale } from './art';
 import { Btn, T } from './kit';
 import { fmtMoney } from './logic';
 import type { DueResult } from './logic';
@@ -40,11 +40,7 @@ export default function Celebrate({ moment, onNext }: { moment: Moment; onNext: 
       <View style={{ width: '100%', maxWidth: 380, backgroundColor: moment.kind === 'whale' ? '#E8F3FC' : '#FFF9E3', borderRadius: 30, padding: 22, alignItems: 'center', gap: 10, overflow: 'hidden' }}>
         <Animated.View style={{ transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [fromX, 0] }) }] }}>
           {moment.kind === 'whale' ? (
-            <View style={{ width: 300, height: 170, overflow: 'hidden', borderRadius: 22, backgroundColor: '#7FA8E8' }}>
-              <View style={{ position: 'absolute', right: -30, top: -34 }}>
-                <WhalePhoto width={270} />
-              </View>
-            </View>
+            <Whale size={300} />
           ) : (
             <Otter size={210} bag />
           )}

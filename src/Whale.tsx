@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { WhalePhoto } from './art';
+import { Whale } from './art';
 import { removeBill, reserveForWhale, saveBill, useData } from './db';
 import { Bar, Btn, Card, DateField, EmojiBadge, EmojiPicker, ErrorText, Field, Segmented, Sheet, T, parseMoney } from './kit';
 import { billReserved, daysBetween, fmtMoney, pouch, todayStr, upcomingVisits } from './logic';
@@ -50,17 +50,13 @@ export default function WhaleScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 110 }}>
       <T v="title">The whale 🐋</T>
-      <Card tint="#7FA8E8" style={{ height: 220, overflow: 'hidden', padding: 0 }}>
-        <View style={{ position: 'absolute', right: -30, top: -4 }}>
-          <WhalePhoto width={270} />
-        </View>
-        <View style={{ padding: 16, width: '54%', gap: 6 }}>
-          <T v="h2" style={{ color: '#fff' }}>The whale swims by</T>
-          <T v="small" style={{ color: '#EAF2FF' }}>
-            It collects shells on each due date for rent, insurance, utilities and subscriptions.
-          </T>
-          {data.bills.length > 0 ? <T v="h2" style={{ color: '#fff' }}>About {fmtMoney(Math.round(monthly))} a month</T> : null}
-        </View>
+      <Card tint="#7FA8E8" style={{ overflow: 'hidden', alignItems: 'center', paddingBottom: 14 }}>
+        <Whale size={290} />
+        <T v="h2" style={{ color: '#fff' }}>The whale swims by</T>
+        <T v="small" style={{ color: '#EAF2FF', textAlign: 'center' }}>
+          It collects shells on each due date for rent, insurance, utilities and subscriptions.
+        </T>
+        {data.bills.length > 0 ? <T v="h2" style={{ color: '#fff' }}>About {fmtMoney(Math.round(monthly))} a month</T> : null}
       </Card>
       {sorted.map((b) => {
         const d = daysBetween(today, b.nextDate);

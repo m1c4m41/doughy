@@ -75,66 +75,57 @@ export function Otter({ size = 110, bag = false, shells = true }: { size?: numbe
   );
 }
 
-// ---------- the whale (a soft humpback) ----------
+// ---------- the whale: a whole humpback, soft 3D, no outlines ----------
 
-export function Whale({ size = 170 }: { size?: number }) {
-  // drawn in a 200 x 124 box, facing left
+export function Whale({ size = 220 }: { size?: number }) {
+  // drawn in a 300 x 160 box, head on the left, flukes on the right
   return (
-    <Svg width={size} height={(size * 124) / 200} viewBox="0 0 200 124">
+    <Svg width={size} height={(size * 160) / 300} viewBox="0 0 300 160">
       <Defs>
-        <LinearGradient id="wh-back" x1="0" y1="0" x2="0.4" y2="1">
-          <Stop offset="0" stopColor="#5A6FA8" />
-          <Stop offset="0.6" stopColor="#35457A" />
-          <Stop offset="1" stopColor="#27345F" />
+        <LinearGradient id="wh-back" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#5C6E96" />
+          <Stop offset="0.45" stopColor="#34426A" />
+          <Stop offset="1" stopColor="#222C4E" />
         </LinearGradient>
         <LinearGradient id="wh-belly" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" />
-          <Stop offset="1" stopColor="#CFE0F3" />
+          <Stop offset="0" stopColor="#F4F7FC" />
+          <Stop offset="1" stopColor="#B9C8E2" />
         </LinearGradient>
         <LinearGradient id="wh-fin" x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor="#FFFFFF" />
-          <Stop offset="1" stopColor="#BFD4EE" />
+          <Stop offset="1" stopColor="#B4C6E4" />
+        </LinearGradient>
+        <LinearGradient id="wh-fluke" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor="#2E3C66" />
+          <Stop offset="1" stopColor="#4A5C8C" />
         </LinearGradient>
         <RadialGradient id="wh-shine" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.4} />
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.5} />
           <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      {/* spout */}
-      <Circle cx={60} cy={12} r={4.6} fill="#EAF6FF" opacity={0.9} />
-      <Circle cx={72} cy={6} r={3} fill="#EAF6FF" opacity={0.8} />
-      <Circle cx={50} cy={4} r={2.4} fill="#EAF6FF" opacity={0.7} />
-      {/* body */}
-      <Path d="M12 66 C8 44 32 30 68 30 C110 30 148 44 174 62 C182 56 190 46 198 34 C200 52 194 64 186 70 C192 76 198 88 196 100 C186 96 178 88 174 82 C148 100 100 106 66 100 C32 94 14 84 12 66 Z" fill="url(#wh-back)" />
-      {/* white belly with throat grooves */}
-      <Path d="M14 70 C30 90 70 100 112 96 C138 94 160 86 174 80 C150 102 100 108 66 102 C32 96 16 86 14 70 Z" fill="url(#wh-belly)" />
-      <Path d="M26 78 C46 90 76 94 104 90 M32 84 C52 94 80 98 110 94 M40 90 C58 98 84 101 112 98" stroke="#B9CBE6" strokeWidth={1.8} fill="none" strokeLinecap="round" opacity={0.9} />
-      {/* mouth line */}
-      <Path d="M13 70 C34 82 56 82 76 76" stroke="#E9F1FB" strokeWidth={2} fill="none" strokeLinecap="round" opacity={0.9} />
-      {/* head bumps */}
-      <Circle cx={30} cy={48} r={1.6} fill="#7F93C6" />
-      <Circle cx={38} cy={44} r={1.6} fill="#7F93C6" />
-      <Circle cx={22} cy={54} r={1.5} fill="#7F93C6" />
-      {/* flipper */}
-      <Path d="M82 86 C92 102 108 118 132 122 C134 108 118 92 104 80 Z" fill="url(#wh-fin)" />
-      <Path d="M82 86 C92 102 108 118 132 122" stroke="#27345F" strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.8} />
-      <Circle cx={108} cy={104} r={2.2} fill="#27345F" opacity={0.6} />
-      <Circle cx={118} cy={112} r={1.8} fill="#27345F" opacity={0.6} />
-      {/* soft light and the tiny square eye */}
-      <Ellipse cx={70} cy={42} rx={40} ry={11} fill="url(#wh-shine)" />
-      <Rect x={30} y={56} width={7} height={7.5} rx={1.8} fill="#141A33" />
-      <Rect x={32} y={57.2} width={2.2} height={2.2} rx={0.8} fill="#fff" opacity={0.8} />
+      <Path d="M250 76 C262 70 272 56 290 36 C298 34 300 40 296 52 C292 62 286 70 280 76 C292 80 300 94 296 112 C284 104 270 94 254 86 Z" fill="url(#wh-fluke)" />
+      <Path d="M262 74 C274 66 284 54 294 42" stroke="#8CA0CC" strokeWidth={1.6} fill="none" strokeLinecap="round" opacity={0.7} />
+      <Path d="M6 78 C2 62 20 46 54 40 C98 32 160 34 204 50 C228 58 244 68 258 80 C240 100 200 116 150 118 C100 120 52 110 26 96 C12 90 7 84 6 78 Z" fill="url(#wh-back)" />
+      <Path d="M8 80 C22 98 60 110 104 113 C154 116 210 106 252 84 C216 114 168 124 122 122 C72 120 30 106 10 86 Z" fill="url(#wh-belly)" />
+      <Path d="M20 84 C52 100 100 106 150 104 M26 90 C58 104 104 110 156 108 M34 96 C64 107 108 113 158 111 M44 101 C72 110 112 116 158 114 M56 105 C82 112 118 118 158 117" stroke="#9FB1D2" strokeWidth={1.3} fill="none" strokeLinecap="round" opacity={0.85} />
+      <Path d="M8 78 C34 90 70 92 104 88" stroke="#E7EEF9" strokeWidth={1.8} fill="none" strokeLinecap="round" opacity={0.9} />
+      <Circle cx={20} cy={58} r={1.7} fill="#8A9CC6" />
+      <Circle cx={30} cy={53} r={1.7} fill="#8A9CC6" />
+      <Circle cx={41} cy={49} r={1.7} fill="#8A9CC6" />
+      <Circle cx={14} cy={66} r={1.5} fill="#8A9CC6" />
+      <Ellipse cx={150} cy={44} rx={56} ry={5} fill="url(#wh-shine)" />
+      <Ellipse cx={70} cy={50} rx={40} ry={9} fill="url(#wh-shine)" />
+      <Path d="M92 104 C102 128 124 150 154 158 C160 142 144 118 122 100 Z" fill="url(#wh-fin)" />
+      <Path d="M92 104 C102 128 124 150 154 158" stroke="#2A3558" strokeWidth={3.2} fill="none" strokeLinecap="round" opacity={0.85} />
+      <Circle cx={116} cy={128} r={2.4} fill="#2A3558" opacity={0.6} />
+      <Circle cx={128} cy={140} r={2} fill="#2A3558" opacity={0.6} />
+      <Circle cx={108} cy={118} r={1.8} fill="#2A3558" opacity={0.6} />
+      <Rect x={52} y={64} width={7} height={7.4} rx={1.7} fill="#12162B" />
+      <Rect x={54} y={65.2} width={2.2} height={2.2} rx={0.8} fill="#fff" opacity={0.8} />
+      <Path d="M46 60 Q56 56 66 61" stroke="#7B8DB8" strokeWidth={1.4} fill="none" strokeLinecap="round" opacity={0.7} />
     </Svg>
   );
-}
-
-const WHALE_IMG = require('../assets/whale.png');
-const WHALE_W = 410;
-const WHALE_H = 446;
-
-/** The game's humpback, cut out of the artwork. It runs off the right and bottom edges, so place it in a box that clips. */
-export function WhalePhoto({ width = 240 }: { width?: number }) {
-  return <Image source={WHALE_IMG} style={{ width, height: (width * WHALE_H) / WHALE_W }} resizeMode="contain" />;
 }
 
 // ---------- decorations (each drawn in a 100 x 100 box, standing on y = 100) ----------
@@ -440,18 +431,33 @@ export function SceneBackdrop({ reef = 6 }: { reef?: number }) {
 
 // ---------- swimming friends (used by the animated layer) ----------
 
+const SoftDefs = () => (
+  <Defs>
+    <RadialGradient id="sf-shine" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
+      <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.7} />
+      <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+    </RadialGradient>
+    <RadialGradient id="sf-shade" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
+      <Stop offset="0" stopColor="#3A2F6B" stopOpacity={0.3} />
+      <Stop offset="1" stopColor="#3A2F6B" stopOpacity={0} />
+    </RadialGradient>
+  </Defs>
+);
+
 export function FishArt({ body = '#FFB27A', fin = '#FF8F66', belly = '#FFE3C8' }: { body?: string; fin?: string; belly?: string }) {
   // drawn in a 64 x 40 box, facing right
   return (
     <G>
+      <SoftDefs />
       <Path d="M8 20 Q-2 8 2 4 Q16 10 18 20 Q16 30 2 36 Q-2 32 8 20 Z" fill={fin} />
       <Ellipse cx={34} cy={20} rx={26} ry={16} fill={body} />
       <Path d="M12 24 Q34 38 58 24 Q50 34 34 36 Q20 36 12 24 Z" fill={belly} opacity={0.85} />
       <Path d="M26 6 Q34 -2 44 8 Q36 10 26 6 Z" fill={fin} />
       <Path d="M30 24 Q36 32 44 26 Q40 22 30 24 Z" fill={fin} opacity={0.9} />
-      <Ellipse cx={30} cy={11} rx={12} ry={4} fill="#fff" opacity={0.4} />
-      <Circle cx={48} cy={17} r={4.4} fill="#3B3157" />
-      <Circle cx={49.6} cy={15.4} r={1.6} fill="#fff" />
+      <Ellipse cx={34} cy={30} rx={22} ry={8} fill="url(#sf-shade)" />
+      <Ellipse cx={32} cy={11} rx={16} ry={6} fill="url(#sf-shine)" />
+      <Rect x={45} y={13.5} width={6.4} height={6.8} rx={1.6} fill="#1E1A24" />
+      <Rect x={46.6} y={14.6} width={2} height={2} rx={0.7} fill="#fff" opacity={0.8} />
       <Path d="M56 24 Q52 27 48 25" stroke="#3B3157" strokeWidth={1.4} fill="none" strokeLinecap="round" />
     </G>
   );
@@ -461,11 +467,13 @@ export function JellyArt() {
   // drawn in a 50 x 70 box
   return (
     <G>
+      <SoftDefs />
       <Path d="M25 56 Q22 64 26 70 M17 54 Q13 62 16 68 M33 54 Q37 62 34 68" stroke="#D9C8FA" strokeWidth={2.6} strokeLinecap="round" fill="none" />
       <Path d="M3 38 Q3 6 25 6 Q47 6 47 38 Q40 44 33 38 Q25 46 17 38 Q10 44 3 38 Z" fill="#E4D6FC" opacity={0.92} />
-      <Ellipse cx={17} cy={16} rx={7} ry={3.4} fill="#fff" opacity={0.65} transform="rotate(-25 17 16)" />
-      <Circle cx={19} cy={28} r={2} fill="#4A3A68" />
-      <Circle cx={31} cy={28} r={2} fill="#4A3A68" />
+      <Ellipse cx={18} cy={17} rx={11} ry={6} fill="url(#sf-shine)" transform="rotate(-25 18 17)" />
+      <Ellipse cx={25} cy={38} rx={18} ry={6} fill="url(#sf-shade)" />
+      <Rect x={16.5} y={25} width={4.4} height={5.2} rx={1.3} fill="#2B2236" />
+      <Rect x={29.5} y={25} width={4.4} height={5.2} rx={1.3} fill="#2B2236" />
       <Path d="M22 33 Q25 36 28 33" stroke="#4A3A68" strokeWidth={1.4} fill="none" strokeLinecap="round" />
       <Circle cx={13} cy={31} r={3} fill="#FFB8D0" opacity={0.7} />
       <Circle cx={37} cy={31} r={3} fill="#FFB8D0" opacity={0.7} />
@@ -477,6 +485,7 @@ export function TurtleArt() {
   // drawn in a 90 x 56 box, facing right
   return (
     <G>
+      <SoftDefs />
       <Ellipse cx={26} cy={44} rx={12} ry={6} fill="#9ADFB8" transform="rotate(20 26 44)" />
       <Ellipse cx={60} cy={44} rx={12} ry={6} fill="#9ADFB8" transform="rotate(-20 60 44)" />
       <Ellipse cx={14} cy={16} rx={14} ry={6} fill="#9ADFB8" transform="rotate(-28 14 16)" />
@@ -484,8 +493,9 @@ export function TurtleArt() {
       <Path d="M24 14 L42 8 L60 14 L58 30 L42 36 L26 30 Z" fill="#B8EBD0" opacity={0.7} />
       <Path d="M42 8 V36 M24 14 L58 30 M60 14 L26 30" stroke="#7CCFA3" strokeWidth={1.6} fill="none" />
       <Path d="M74 22 Q88 20 88 30 Q86 38 74 34 Z" fill="#9ADFB8" />
-      <Circle cx={82} cy={26} r={2.2} fill="#3B3157" />
-      <Ellipse cx={34} cy={10} rx={14} ry={3} fill="#fff" opacity={0.4} />
+      <Rect x={79.5} y={23} width={5} height={5.4} rx={1.4} fill="#1E1A24" />
+      <Ellipse cx={42} cy={30} rx={32} ry={10} fill="url(#sf-shade)" />
+      <Ellipse cx={34} cy={14} rx={22} ry={7} fill="url(#sf-shine)" />
     </G>
   );
 }
