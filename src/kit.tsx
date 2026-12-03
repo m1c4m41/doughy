@@ -175,6 +175,22 @@ export function EmojiPicker({ value, onChange }: { value: string; onChange: (e: 
           </Pressable>
         ))}
       </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={[s.emoji, { backgroundColor: C.lilac, borderColor: C.lilacDeep }]}>
+          <Text style={{ fontSize: 20 }}>{value}</Text>
+        </View>
+        <TextInput
+          value=""
+          onChangeText={(t) => {
+            const seg = (Intl as any).Segmenter ? [...new (Intl as any).Segmenter(undefined, { granularity: 'grapheme' }).segment(t)].map((x: any) => x.segment) : Array.from(t);
+            const pick = seg.find((g: string) => g.trim() !== '');
+            if (pick) onChange(pick);
+          }}
+          placeholder="Or tap here and use your emoji keyboard"
+          placeholderTextColor={C.inkSoft}
+          style={{ flex: 1, borderWidth: 2, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, color: C.ink }}
+        />
+      </View>
     </View>
   );
 }
