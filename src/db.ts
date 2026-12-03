@@ -7,6 +7,14 @@ import type { Txn } from './types';
 export type { Txn, SyncTxn } from './types';
 export { CATEGORIES } from './types';
 
+// Backup/restore is only wired up for the web/PWA build.
+export async function exportData(): Promise<string> {
+  throw new Error('Backup is only available in the web app.');
+}
+export async function importData(_json: string): Promise<number> {
+  throw new Error('Backup is only available in the web app.');
+}
+
 // Bank sync is only wired up for the web/PWA build.
 export async function applySync(
   _upserts: import('./types').SyncTxn[],

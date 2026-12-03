@@ -28,6 +28,7 @@ import { csvToTransactions } from './src/csv';
 import { confirmDestructive, notify } from './src/ui';
 import PasscodeScreen from './src/PasscodeScreen';
 import BankSync from './src/BankSync';
+import Backup from './src/Backup';
 import { clearPlaid, resumeOAuth, returningFromBank } from './src/plaid';
 
 type Tab = 'summary' | 'transactions' | 'import';
@@ -263,6 +264,7 @@ export default function App() {
           <Pressable style={[styles.button, styles.danger]} onPress={confirmWipe}>
             <Text style={styles.buttonText}>Delete all data</Text>
           </Pressable>
+          {Platform.OS === 'web' && <Backup onChanged={refresh} />}
           {Platform.OS === 'web' && <BankSync onChanged={refresh} />}
         </ScrollView>
       )}
@@ -308,7 +310,10 @@ function BudgetRow(props: {
         keyboardType="decimal-pad"
         value={text}
         onChangeText={setText}
+        // Phones fire onEndEditing; browsers fire onBlur. Saving is idempotent, so wire all three.
         onEndEditing={() => onLimit(parseFloat(text) || 0)}
+        onBlur={() => onLimit(parseFloat(text) || 0)}
+        onSubmitEditing={() => onLimit(parseFloat(text) || 0)}
       />
     </View>
   );

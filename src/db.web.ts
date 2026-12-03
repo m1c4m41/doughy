@@ -97,6 +97,53 @@ export async function setBudget(category: string, limit: number) {
   save(d);
 }
 
+/** Everything in the app as JSON text (bank connections are NOT included). */
+export async function exportData(): Promise<string> {
+  const d = load();
+  return JSON.stringify({ app: 'budget', version: 1, exportedAt: new Date().toISOString(), txns: d.txns, budgets: d.budgets }, null, 2);
+}
+
+/** Replaces all data with a backup. Throws on anything that doesn't look like one. */
+export async function importData(json: string): Promise<number> {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    throw new Error('That file is not a valid backup.');
+  }
+  if (!parsed || parsed.app !== 'budget' || !Array.isArray(parsed.txns)) {
+    throw new Error('That file is not a Budget backup.');
+  }
+  const txns: Txn[] = [];
+  let nextId = 1;
+  for (const t of parsed.txns) {
+    if (
+      typeof t?.date !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(t.date) ||
+      typeof t.description !== 'string' ||
+      typeof t.amount !== 'number' ||
+      !Number.isFinite(t.amount) ||
+      typeof t.category !== 'string'
+    ) {
+      throw new Error('The backup has a damaged transaction, so nothing was restored.');
+    }
+    txns.push({
+      id: nextId++,
+      date: t.date,
+      description: t.description,
+      amount: t.amount,
+      category: t.category,
+      ...(typeof t.plaidId === 'string' ? { plaidId: t.plaidId } : {}),
+    });
+  }
+  const budgets: Record<string, number> = {};
+  for (const [k, v] of Object.entries(parsed.budgets ?? {})) {
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) budgets[k] = v;
+  }
+  save({ nextId, txns, budgets });
+  return txns.length;
+}
+
 export async function wipeAll() {
   save({ nextId: 1, txns: [], budgets: {} });
 }
