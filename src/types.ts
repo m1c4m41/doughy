@@ -4,6 +4,7 @@ export type Txn = {
   description: string;
   amount: number; // negative = spending, positive = income
   category: string;
+  plaidId?: string;
 };
 
 export const CATEGORIES = [
@@ -17,3 +18,6 @@ export const CATEGORIES = [
   'Income',
   'Other',
 ] as const;
+
+/** A transaction pulled from a bank sync. plaidId makes re-syncing idempotent. */
+export type SyncTxn = Omit<Txn, 'id'> & { plaidId: string };

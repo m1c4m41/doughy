@@ -4,8 +4,16 @@ import type { Txn } from './types';
 
 // Native (iOS/Android) storage. The web/PWA build uses db.web.ts instead:
 // Metro picks the .web.ts file automatically on web.
-export type { Txn } from './types';
+export type { Txn, SyncTxn } from './types';
 export { CATEGORIES } from './types';
+
+// Bank sync is only wired up for the web/PWA build.
+export async function applySync(
+  _upserts: import('./types').SyncTxn[],
+  _removedIds: string[]
+): Promise<{ added: number; updated: number; removed: number }> {
+  throw new Error('Bank sync is only available in the web app.');
+}
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 

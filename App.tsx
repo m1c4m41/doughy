@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -26,6 +27,8 @@ import {
 import { csvToTransactions } from './src/csv';
 import { confirmDestructive, notify } from './src/ui';
 import PasscodeScreen from './src/PasscodeScreen';
+import BankSync from './src/BankSync';
+import { clearPlaid, resumeOAuth, returningFromBank } from './src/plaid';
 
 type Tab = 'summary' | 'transactions' | 'import';
 
@@ -103,6 +106,16 @@ export default function App() {
     if (unlocked) refresh();
   }, [unlocked, refresh]);
 
+  // A bank that logs you in on its own site sends you back here; finish the connection.
+  useEffect(() => {
+    if (!unlocked || Platform.OS !== 'web' || !returningFromBank()) return;
+    setTab('import');
+    resumeOAuth()
+      .then((msg) => notify('Bank connection', msg))
+      .catch((e) => notify('Bank connection failed', e instanceof Error ? e.message : String(e)))
+      .finally(refresh);
+  }, [unlocked, refresh]);
+
   if (!unlocked && Platform.OS === 'web') {
     return (
       <PasscodeScreen
@@ -170,6 +183,7 @@ export default function App() {
       'Delete',
       async () => {
         await wipeAll();
+        if (Platform.OS === 'web') clearPlaid();
         await refresh();
       }
     );
@@ -238,7 +252,7 @@ export default function App() {
       )}
 
       {tab === 'import' && (
-        <View style={styles.pad}>
+        <ScrollView contentContainerStyle={styles.pad}>
           <Text style={styles.muted}>
             Export transactions as CSV from your bank's website, save it to the Files app, then pick it here.
             Everything stays on this phone. Nothing is uploaded.
@@ -249,7 +263,8 @@ export default function App() {
           <Pressable style={[styles.button, styles.danger]} onPress={confirmWipe}>
             <Text style={styles.buttonText}>Delete all data</Text>
           </Pressable>
-        </View>
+          {Platform.OS === 'web' && <BankSync onChanged={refresh} />}
+        </ScrollView>
       )}
 
       <View style={styles.tabBar}>

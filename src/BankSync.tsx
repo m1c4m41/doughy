@@ -1,0 +1,74 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { connectBank, getConfig, linkedCount, saveConfig, syncAll } from './plaid';
+
+export default function BankSync({ onChanged }: { onChanged: () => void }) {
+  const [url, setUrl] = useState(getConfig().url);
+  const [key, setKey] = useState(getConfig().key);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [linked, setLinked] = useState(linkedCount());
+
+  const run = async (fn: () => Promise<string>) => {
+    if (busy) return;
+    setBusy(true);
+    setStatus('Working…');
+    try {
+      saveConfig({ url, key });
+      setStatus(await fn());
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLinked(linkedCount());
+      setBusy(false);
+      onChanged();
+    }
+  };
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.bold}>Bank sync (Plaid)</Text>
+      <Text style={styles.muted}>
+        Banks connected on this device: {linked}. Your sync server only passes data through; it stores nothing.
+      </Text>
+      <TextInput
+        style={styles.input}
+        placeholder="Sync server address (https://…)"
+        autoCapitalize="none"
+        autoCorrect={false}
+        value={url}
+        onChangeText={setUrl}
+      />
+      <TextInput
+        style={styles.input}
+        placeholder="Sync key"
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        value={key}
+        onChangeText={setKey}
+      />
+      <Pressable style={[styles.button, busy && styles.disabled]} onPress={() => run(connectBank)}>
+        <Text style={styles.buttonText}>Connect a bank</Text>
+      </Pressable>
+      <Pressable
+        style={[styles.button, styles.secondary, (busy || !linked) && styles.disabled]}
+        onPress={() => run(syncAll)}
+      >
+        <Text style={styles.buttonText}>Sync now</Text>
+      </Pressable>
+      {status ? <Text style={styles.muted}>{status}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: '#fff', borderRadius: 12, padding: 14, gap: 8, marginTop: 16 },
+  bold: { fontWeight: '600' },
+  muted: { color: '#6b7280' },
+  input: { borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 8 },
+  button: { backgroundColor: '#2f6fed', borderRadius: 10, padding: 14, alignItems: 'center' },
+  secondary: { backgroundColor: '#475569' },
+  disabled: { opacity: 0.5 },
+  buttonText: { color: '#fff', fontWeight: '600' },
+});

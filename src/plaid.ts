@@ -1,0 +1,221 @@
+// Web-only bank sync through Plaid Link + the sync worker (see worker/index.js).
+// Plaid access tokens are useless without the Plaid secret, which lives only on the worker.
+import { applySync } from './db';
+import type { SyncTxn } from './types';
+
+const CFG_KEY = 'budget.plaid.cfg';
+const ITEMS_KEY = 'budget.plaid.items';
+const LINK_KEY = 'budget.plaid.linkToken';
+
+type Cfg = { url: string; key: string };
+type Item = { accessToken: string; itemId: string; cursor?: string };
+type WireTxn = {
+  id: string;
+  date: string;
+  name: string;
+  amount: number;
+  pending: boolean;
+  category: string | null;
+  detail: string | null;
+};
+
+export function getConfig(): Cfg {
+  try {
+    const c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+    return { url: c.url || '', key: c.key || '' };
+  } catch {
+    return { url: '', key: '' };
+  }
+}
+
+export function saveConfig(c: Cfg) {
+  localStorage.setItem(CFG_KEY, JSON.stringify({ url: c.url.trim(), key: c.key.trim() }));
+}
+
+function getItems(): Item[] {
+  try {
+    return JSON.parse(localStorage.getItem(ITEMS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveItems(items: Item[]) {
+  localStorage.setItem(ITEMS_KEY, JSON.stringify(items));
+}
+
+export const linkedCount = () => getItems().length;
+
+/** Forget linked banks on this device (does not revoke them at Plaid). */
+export function clearPlaid() {
+  localStorage.removeItem(ITEMS_KEY);
+  localStorage.removeItem(LINK_KEY);
+}
+
+async function api<T>(path: string, body: object = {}): Promise<T> {
+  const { url, key } = getConfig();
+  if (!url || !key) throw new Error('Enter the sync server address and sync key first.');
+  const base = url.replace(/\/+$/, '');
+  if (!/^https:\/\//.test(base) && !/^http:\/\/localhost[:/]?/.test(base)) {
+    throw new Error('The sync server address must start with https://');
+  }
+  const res = await fetch(base + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-app-key': key },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (data.code === 'PRODUCT_NOT_READY') {
+      throw new Error('The bank is still preparing your transactions. Try Sync again in a minute.');
+    }
+    throw new Error(data.error || `Sync server error (${res.status})`);
+  }
+  return data as T;
+}
+
+function loadPlaidScript(): Promise<void> {
+  const w = window as unknown as { Plaid?: unknown };
+  if (w.Plaid) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js';
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Could not load Plaid Link. Check your connection.'));
+    document.head.appendChild(s);
+  });
+}
+
+/** Opens Plaid Link; resolves with a public token, or null if the user closed it. */
+async function openLink(linkToken: string, receivedRedirectUri?: string): Promise<string | null> {
+  await loadPlaidScript();
+  const Plaid = (window as unknown as { Plaid: any }).Plaid;
+  return new Promise((resolve) => {
+    const handler = Plaid.create({
+      token: linkToken,
+      receivedRedirectUri,
+      onSuccess: (publicToken: string) => resolve(publicToken),
+      onExit: () => resolve(null),
+    });
+    handler.open();
+  });
+}
+
+const SKIP_DETAIL = new Set([
+  // Paying a card or moving money between your own accounts would double-count spending.
+  'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT',
+  'TRANSFER_IN_ACCOUNT_TRANSFER',
+  'TRANSFER_OUT_ACCOUNT_TRANSFER',
+]);
+
+export function mapCategory(primary: string | null, detail: string | null): string {
+  if (detail === 'FOOD_AND_DRINK_GROCERIES') return 'Groceries';
+  switch (primary) {
+    case 'INCOME':
+      return 'Income';
+    case 'FOOD_AND_DRINK':
+      return 'Dining';
+    case 'ENTERTAINMENT':
+      return 'Entertainment';
+    case 'GENERAL_MERCHANDISE':
+    case 'HOME_IMPROVEMENT':
+    case 'PERSONAL_CARE':
+      return 'Shopping';
+    case 'MEDICAL':
+      return 'Health';
+    case 'TRANSPORTATION':
+    case 'TRAVEL':
+      return 'Transport';
+    case 'RENT_AND_UTILITIES':
+    case 'LOAN_PAYMENTS':
+    case 'BANK_FEES':
+    case 'GENERAL_SERVICES':
+      return 'Bills';
+    default:
+      return 'Other';
+  }
+}
+
+export function toSyncTxn(t: WireTxn): SyncTxn | null {
+  if (t.pending) return null; // wait until it posts
+  if (t.detail && SKIP_DETAIL.has(t.detail)) return null;
+  return {
+    plaidId: t.id,
+    date: t.date,
+    description: t.name,
+    amount: -t.amount, // Plaid: positive = money out. This app: negative = spending.
+    category: mapCategory(t.category, t.detail),
+  };
+}
+
+type SyncResponse = {
+  added: WireTxn[];
+  modified: WireTxn[];
+  removed: string[];
+  next_cursor: string;
+};
+
+async function syncItem(item: Item) {
+  const r = await api<SyncResponse>('/sync', { access_token: item.accessToken, cursor: item.cursor });
+  const upserts = [...r.added, ...r.modified].map(toSyncTxn).filter((x): x is SyncTxn => x !== null);
+  const res = await applySync(upserts, r.removed);
+  item.cursor = r.next_cursor;
+  return res;
+}
+
+export async function syncAll(): Promise<string> {
+  const items = getItems();
+  if (!items.length) throw new Error('No bank connected yet.');
+  let added = 0;
+  let updated = 0;
+  let removed = 0;
+  for (const item of items) {
+    const r = await syncItem(item);
+    saveItems(items); // persist the new cursor after each bank
+    added += r.added;
+    updated += r.updated;
+    removed += r.removed;
+  }
+  return `${added} new, ${updated} updated, ${removed} removed.`;
+}
+
+async function finishLink(publicToken: string): Promise<string> {
+  const ex = await api<{ access_token: string; item_id: string }>('/exchange', {
+    public_token: publicToken,
+  });
+  const items = getItems();
+  const item: Item = { accessToken: ex.access_token, itemId: ex.item_id };
+  items.push(item);
+  saveItems(items);
+  localStorage.removeItem(LINK_KEY);
+  try {
+    return `Bank connected. ${await syncAll()}`;
+  } catch (e) {
+    return `Bank connected. ${e instanceof Error ? e.message : 'Press Sync now to load transactions.'}`;
+  }
+}
+
+export async function connectBank(): Promise<string> {
+  const { link_token } = await api<{ link_token: string }>('/link-token');
+  localStorage.setItem(LINK_KEY, link_token); // needed to resume after an OAuth bank redirect
+  const publicToken = await openLink(link_token);
+  if (!publicToken) return 'Connection cancelled.';
+  return finishLink(publicToken);
+}
+
+export const returningFromBank = () => /[?&]oauth_state_id=/.test(window.location.search);
+
+/** Call on startup: finishes the flow when a bank sends you back to the app after login. */
+export async function resumeOAuth(): Promise<string> {
+  const linkToken = localStorage.getItem(LINK_KEY);
+  const redirected = window.location.href;
+  window.history.replaceState(null, '', window.location.pathname);
+  if (!linkToken) {
+    throw new Error(
+      'Came back from your bank, but this app window has no record of starting the connection. Try Connect again.'
+    );
+  }
+  const publicToken = await openLink(linkToken, redirected);
+  if (!publicToken) return 'Connection cancelled.';
+  return finishLink(publicToken);
+}

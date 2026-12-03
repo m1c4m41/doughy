@@ -1,7 +1,8 @@
 import type { Txn } from './types';
 
 // Web/PWA storage: one JSON blob in localStorage on this device. Same API as db.ts.
-export type { Txn } from './types';
+import type { SyncTxn } from './types';
+export type { Txn, SyncTxn } from './types';
 export { CATEGORIES } from './types';
 
 const KEY = 'budget.data.v1';
@@ -39,6 +40,37 @@ export async function addTransactions(rows: Omit<Txn, 'id'>[]): Promise<number> 
   }
   save(d);
   return added;
+}
+
+/** Insert-or-update bank transactions by plaidId, and delete ones the bank removed. */
+export async function applySync(
+  upserts: SyncTxn[],
+  removedIds: string[]
+): Promise<{ added: number; updated: number; removed: number }> {
+  const d = load();
+  const byPlaid = new Map(d.txns.filter((t) => t.plaidId).map((t) => [t.plaidId as string, t]));
+  let added = 0;
+  let updated = 0;
+  for (const u of upserts) {
+    const existing = byPlaid.get(u.plaidId);
+    if (existing) {
+      // Keep the category you may have changed by hand.
+      existing.date = u.date;
+      existing.description = u.description;
+      existing.amount = u.amount;
+      updated++;
+    } else {
+      const t: Txn = { ...u, id: d.nextId++ };
+      d.txns.push(t);
+      byPlaid.set(u.plaidId, t);
+      added++;
+    }
+  }
+  const gone = new Set(removedIds);
+  const before = d.txns.length;
+  d.txns = d.txns.filter((t) => !(t.plaidId && gone.has(t.plaidId)));
+  save(d);
+  return { added, updated, removed: before - d.txns.length };
 }
 
 export async function listTransactions(month: string): Promise<Txn[]> {
