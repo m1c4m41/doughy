@@ -39,7 +39,7 @@ export default function Celebrate({ moment, onNext }: { moment: Moment; onNext: 
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 100, backgroundColor: 'rgba(120, 150, 200, 0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <View style={{ width: '100%', maxWidth: 380, backgroundColor: moment.kind === 'whale' ? '#E8F3FC' : '#FFF9E3', borderRadius: 30, padding: 22, alignItems: 'center', gap: 10, overflow: 'hidden' }}>
         <Animated.View style={{ transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [fromX, 0] }) }] }}>
-          {moment.kind === 'whale' ? <Whale size={210} /> : <Otter size={130} bag />}
+          {moment.kind === 'whale' ? <Whale size={210} /> : <Otter size={170} bag />}
         </Animated.View>
         {moment.kind === 'thrift' ? (
           <>

@@ -8,10 +8,10 @@ export default function Gallery() {
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14, backgroundColor: '#EAF6F8' }}>
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <Otter />
-        <Otter bag shells={false} />
+        <Otter size={240} />
+        <Otter bag shells={false} size={240} />
         <Otter mood="sleepy" size={80} />
-        <Whale />
+        <Whale size={300} />
         <Shell size={44} />
         <Pearl size={36} />
       </View>

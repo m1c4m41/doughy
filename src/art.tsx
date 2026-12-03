@@ -1,6 +1,6 @@
 // Hand-drawn SVG art: the otter, the whale, shells and city decorations.
 import React from 'react';
-import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 // ---------- shells and pearls ----------
 
@@ -39,105 +39,133 @@ export function Pearl({ size = 22 }: { size?: number }) {
   );
 }
 
-// ---------- the otter ----------
+// ---------- the otter (soft 3D look: smooth shading, no outlines) ----------
 
 type Mood = 'happy' | 'sleepy';
 
 export function OtterArt({ bag = false, shells = true, mood = 'happy' }: { bag?: boolean; shells?: boolean; mood?: Mood }) {
-  // drawn in a 120 x 132 box
+  // drawn in a 130 x 100 box: a smooth torpedo body, head up and to the right, like the game's seal
   return (
     <G>
-      {/* tail */}
-      <Path d="M84 104 Q114 104 110 128 Q96 124 82 112 Z" fill="#A67856" />
-      {/* body */}
-      <Ellipse cx={60} cy={94} rx={29} ry={31} fill="#B98A6B" />
-      <Ellipse cx={60} cy={100} rx={18} ry={23} fill="#F6E3CF" />
-      {/* feet */}
-      <Ellipse cx={46} cy={122} rx={11} ry={6} fill="#A67856" />
-      <Ellipse cx={74} cy={122} rx={11} ry={6} fill="#A67856" />
-      {/* head */}
-      <Circle cx={60} cy={48} r={31} fill="#B98A6B" />
-      <Circle cx={33} cy={25} r={8.5} fill="#A67856" />
-      <Circle cx={33} cy={25} r={4.2} fill="#F2B8B0" />
-      <Circle cx={87} cy={25} r={8.5} fill="#A67856" />
-      <Circle cx={87} cy={25} r={4.2} fill="#F2B8B0" />
-      {/* muzzle */}
-      <Ellipse cx={60} cy={59} rx={21} ry={15} fill="#F6E3CF" />
-      {/* eyes */}
-      {mood === 'happy' ? (
-        <>
-          <Ellipse cx={47} cy={45} rx={4.6} ry={5.6} fill="#3E2F3A" />
-          <Circle cx={48.7} cy={43} r={1.7} fill="#fff" />
-          <Ellipse cx={73} cy={45} rx={4.6} ry={5.6} fill="#3E2F3A" />
-          <Circle cx={74.7} cy={43} r={1.7} fill="#fff" />
-        </>
-      ) : (
-        <>
-          <Path d="M42 46 Q47 50 52 46" stroke="#3E2F3A" strokeWidth={2.4} fill="none" strokeLinecap="round" />
-          <Path d="M68 46 Q73 50 78 46" stroke="#3E2F3A" strokeWidth={2.4} fill="none" strokeLinecap="round" />
-        </>
-      )}
-      <Circle cx={37} cy={58} r={5.2} fill="#FFB3C6" opacity={0.75} />
-      <Circle cx={83} cy={58} r={5.2} fill="#FFB3C6" opacity={0.75} />
-      <Ellipse cx={60} cy={54.5} rx={5.2} ry={3.6} fill="#5A3E45" />
-      <Path d="M53 62 Q60 69 67 62" stroke="#5A3E45" strokeWidth={1.9} fill="none" strokeLinecap="round" />
-      <Circle cx={49} cy={62} r={0.9} fill="#B98A6B" />
-      <Circle cx={71} cy={62} r={0.9} fill="#B98A6B" />
-      {/* arms */}
-      <Ellipse cx={37} cy={92} rx={8.5} ry={14} fill="#A67856" transform="rotate(-18 37 92)" />
-      <Ellipse cx={83} cy={92} rx={8.5} ry={14} fill="#A67856" transform="rotate(18 83 92)" />
-      {shells && (
-        <G transform="translate(42 80) scale(0.75)">
-          <ShellArt />
-        </G>
-      )}
-      {bag && (
-        <G>
-          <Path d="M88 92 Q88 80 98 80 Q108 80 108 92" stroke="#E7A98A" strokeWidth={3} fill="none" />
-          <Rect x={84} y={90} width={30} height={22} rx={6} fill="#FFD3B5" stroke="#E7A98A" strokeWidth={1.6} />
-          <Circle cx={99} cy={101} r={3} fill="#F5C26B" />
-        </G>
-      )}
+      <Defs>
+        <LinearGradient id="ot-body" x1="0.1" y1="0" x2="0.9" y2="1">
+          <Stop offset="0" stopColor="#FFF1F8" />
+          <Stop offset="0.5" stopColor="#FFD3E8" />
+          <Stop offset="1" stopColor="#F7A8CC" />
+        </LinearGradient>
+        <LinearGradient id="ot-dark" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#FFC2DC" />
+          <Stop offset="1" stopColor="#F28DB8" />
+        </LinearGradient>
+        <RadialGradient id="ot-shine" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.8} />
+          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id="ot-shade" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
+          <Stop offset="0" stopColor="#E070A4" stopOpacity={0.45} />
+          <Stop offset="1" stopColor="#E070A4" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <G transform="rotate(-10 64 56)">
+        <Ellipse cx={62} cy={96} rx={44} ry={4.5} fill="#3B2A5A" opacity={0.1} />
+        {/* tail flukes */}
+        <Path d="M30 68 C18 70 8 80 4 94 C14 92 24 86 34 78 Z" fill="url(#ot-dark)" />
+        <Path d="M34 72 C28 82 28 92 34 98 C42 92 44 82 40 72 Z" fill="url(#ot-dark)" opacity={0.9} />
+        {/* one smooth body: slim at the tail, round head, gently upturned snout */}
+        <Path d="M26 70 C28 48 58 34 86 34 C106 34 120 42 124 52 C126 60 120 66 110 68 C94 74 72 86 48 84 C34 82 25 78 26 70 Z" fill="url(#ot-body)" />
+        {/* the cheek and back catch the light, the belly side falls into soft shade */}
+        <Ellipse cx={76} cy={42} rx={36} ry={9} fill="url(#ot-shine)" />
+        <Ellipse cx={104} cy={46} rx={13} ry={7} fill="url(#ot-shine)" opacity={0.8} />
+        <Ellipse cx={58} cy={80} rx={34} ry={8} fill="url(#ot-shade)" />
+        {/* small ear */}
+        <Ellipse cx={92} cy={40} rx={4.4} ry={3.4} fill="#F5A8CA" />
+        {/* tiny square eye, nose and whiskers */}
+        {mood === 'happy' ? (
+          <Rect x={103} y={46} width={7.5} height={8} rx={1.6} fill="#1E1A24" />
+        ) : (
+          <Path d="M102 51 Q107 55 112 51" stroke="#1E1A24" strokeWidth={2.2} fill="none" strokeLinecap="round" />
+        )}
+        <Ellipse cx={123.4} cy={52} rx={2.6} ry={2.2} fill="#E8528E" />
+        <Path d="M116 62 Q121 63 124 60" stroke="#E8528E" strokeWidth={1.2} fill="none" strokeLinecap="round" />
+        <Path d="M118 57 L129 55 M118 59 L130 60 M117 61 L128 65" stroke="#E8528E" strokeWidth={0.8} opacity={0.8} strokeLinecap="round" />
+        {/* side flipper */}
+        <Path d="M46 66 C38 70 36 84 44 90 C54 92 66 88 70 78 C66 66 56 62 46 66 Z" fill="url(#ot-dark)" />
+        <Ellipse cx={52} cy={72} rx={7} ry={3} fill="url(#ot-shine)" opacity={0.7} />
+        {shells && (
+          <G transform="translate(66 62) scale(0.52)">
+            <ShellArt />
+          </G>
+        )}
+        {bag && (
+          <G>
+            <Path d="M52 48 Q70 40 92 46" stroke="#F5C9A6" strokeWidth={3} fill="none" strokeLinecap="round" />
+            <Rect x={36} y={56} width={20} height={17} rx={6} fill="#FFD7BC" />
+            <Rect x={36} y={56} width={20} height={6.5} rx={4} fill="#FFEBDC" />
+            <Circle cx={46} cy={66} r={2.2} fill="#F5C26B" />
+          </G>
+        )}
+      </G>
     </G>
   );
 }
 
 export function Otter({ size = 110, bag = false, shells = true, mood = 'happy' }: { size?: number; bag?: boolean; shells?: boolean; mood?: Mood }) {
   return (
-    <Svg width={size} height={(size * 132) / 120} viewBox="0 0 120 132">
+    <Svg width={size} height={(size * 100) / 130} viewBox="0 0 130 100">
       <OtterArt bag={bag} shells={shells} mood={mood} />
     </Svg>
   );
 }
 
-// ---------- the whale ----------
+// ---------- the whale (a soft humpback) ----------
 
 export function Whale({ size = 170 }: { size?: number }) {
-  // drawn in a 200 x 124 box
+  // drawn in a 200 x 124 box, facing left
   return (
     <Svg width={size} height={(size * 124) / 200} viewBox="0 0 200 124">
+      <Defs>
+        <LinearGradient id="wh-back" x1="0" y1="0" x2="0.4" y2="1">
+          <Stop offset="0" stopColor="#5A6FA8" />
+          <Stop offset="0.6" stopColor="#35457A" />
+          <Stop offset="1" stopColor="#27345F" />
+        </LinearGradient>
+        <LinearGradient id="wh-belly" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" />
+          <Stop offset="1" stopColor="#CFE0F3" />
+        </LinearGradient>
+        <LinearGradient id="wh-fin" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" />
+          <Stop offset="1" stopColor="#BFD4EE" />
+        </LinearGradient>
+        <RadialGradient id="wh-shine" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.4} />
+          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
       {/* spout */}
-      <Circle cx={96} cy={14} r={5} fill="#E7F6FF" stroke="#BFE3F7" strokeWidth={1.4} />
-      <Circle cx={110} cy={8} r={3.4} fill="#E7F6FF" stroke="#BFE3F7" strokeWidth={1.2} />
-      <Circle cx={84} cy={5} r={2.8} fill="#E7F6FF" stroke="#BFE3F7" strokeWidth={1.2} />
+      <Circle cx={60} cy={12} r={4.6} fill="#EAF6FF" opacity={0.9} />
+      <Circle cx={72} cy={6} r={3} fill="#EAF6FF" opacity={0.8} />
+      <Circle cx={50} cy={4} r={2.4} fill="#EAF6FF" opacity={0.7} />
       {/* body */}
-      <Path
-        d="M16 76 C14 38 54 26 92 28 C128 30 150 50 158 62 C164 48 176 40 190 40 C188 58 176 70 166 76 C178 82 188 94 192 108 C172 106 158 98 150 90 C128 112 92 114 62 106 C30 98 17 92 16 76 Z"
-        fill="#B9D6F2"
-        stroke="#9CC3EA"
-        strokeWidth={2}
-        strokeLinejoin="round"
-      />
-      {/* belly */}
-      <Path d="M24 82 C46 100 96 104 138 92 C118 110 78 112 52 104 C34 98 25 92 24 82 Z" fill="#EAF5FC" />
-      <Path d="M44 96 H70 M60 102 H92 M88 100 H114" stroke="#CFE6F7" strokeWidth={2} strokeLinecap="round" />
-      {/* fin */}
-      <Path d="M92 90 Q104 108 118 100 Q112 92 102 86 Z" fill="#9CC3EA" />
-      {/* face */}
-      <Circle cx={50} cy={64} r={5.4} fill="#3E4A66" />
-      <Circle cx={51.8} cy={62} r={1.8} fill="#fff" />
-      <Circle cx={36} cy={78} r={7} fill="#FFB3C6" opacity={0.7} />
-      <Path d="M40 86 Q52 96 66 86" stroke="#3E4A66" strokeWidth={2.4} fill="none" strokeLinecap="round" />
+      <Path d="M12 66 C8 44 32 30 68 30 C110 30 148 44 174 62 C182 56 190 46 198 34 C200 52 194 64 186 70 C192 76 198 88 196 100 C186 96 178 88 174 82 C148 100 100 106 66 100 C32 94 14 84 12 66 Z" fill="url(#wh-back)" />
+      {/* white belly with throat grooves */}
+      <Path d="M14 70 C30 90 70 100 112 96 C138 94 160 86 174 80 C150 102 100 108 66 102 C32 96 16 86 14 70 Z" fill="url(#wh-belly)" />
+      <Path d="M26 78 C46 90 76 94 104 90 M32 84 C52 94 80 98 110 94 M40 90 C58 98 84 101 112 98" stroke="#B9CBE6" strokeWidth={1.8} fill="none" strokeLinecap="round" opacity={0.9} />
+      {/* mouth line */}
+      <Path d="M13 70 C34 82 56 82 76 76" stroke="#E9F1FB" strokeWidth={2} fill="none" strokeLinecap="round" opacity={0.9} />
+      {/* head bumps */}
+      <Circle cx={30} cy={48} r={1.6} fill="#7F93C6" />
+      <Circle cx={38} cy={44} r={1.6} fill="#7F93C6" />
+      <Circle cx={22} cy={54} r={1.5} fill="#7F93C6" />
+      {/* flipper */}
+      <Path d="M82 86 C92 102 108 118 132 122 C134 108 118 92 104 80 Z" fill="url(#wh-fin)" />
+      <Path d="M82 86 C92 102 108 118 132 122" stroke="#27345F" strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.8} />
+      <Circle cx={108} cy={104} r={2.2} fill="#27345F" opacity={0.6} />
+      <Circle cx={118} cy={112} r={1.8} fill="#27345F" opacity={0.6} />
+      {/* soft light and the tiny square eye */}
+      <Ellipse cx={70} cy={42} rx={40} ry={11} fill="url(#wh-shine)" />
+      <Rect x={30} y={56} width={7} height={7.5} rx={1.8} fill="#141A33" />
+      <Rect x={32} y={57.2} width={2.2} height={2.2} rx={0.8} fill="#fff" opacity={0.8} />
     </Svg>
   );
 }
@@ -146,133 +174,168 @@ export function Whale({ size = 170 }: { size?: number }) {
 
 type DecorArt = () => React.ReactElement;
 
+// Soft 3D look: smooth gradients, a light spot on top, a gentle shadow on the sand, no outlines.
+const Shadow = ({ w = 28 }: { w?: number }) => <Ellipse cx={50} cy={100} rx={w} ry={5} fill="#B98A5E" opacity={0.28} />;
+const Gloss = ({ x, y, rx = 6, ry = 3, r = 0 }: { x: number; y: number; rx?: number; ry?: number; r?: number }) => (
+  <Ellipse cx={x} cy={y} rx={rx} ry={ry} fill="#fff" opacity={0.55} transform={`rotate(${r} ${x} ${y})`} />
+);
+const grad = (id: string, a: string, b: string) => (
+  <LinearGradient id={id} x1="0.2" y1="0" x2="0.8" y2="1">
+    <Stop offset="0" stopColor={a} />
+    <Stop offset="1" stopColor={b} />
+  </LinearGradient>
+);
+
 const Coral: DecorArt = () => (
   <G>
-    <Path d="M50 100 L50 52 M50 82 Q30 76 28 54 M50 70 Q72 62 74 38 M50 58 Q40 40 44 24 M28 54 Q22 46 24 34" stroke="#FF9FB8" strokeWidth={9} strokeLinecap="round" fill="none" />
-    <Circle cx={44} cy={22} r={6} fill="#FFC9D6" />
-    <Circle cx={74} cy={36} r={6} fill="#FFC9D6" />
-    <Circle cx={24} cy={32} r={5.5} fill="#FFC9D6" />
-    <Circle cx={50} cy={50} r={5} fill="#FFC9D6" />
-    <Ellipse cx={50} cy={100} rx={26} ry={5} fill="#F3D5B1" />
+    <Defs>{grad('d-coral', '#FFC2D4', '#F07BA2')}</Defs>
+    <Shadow />
+    <Path d="M50 100 L50 52 M50 82 Q30 76 28 54 M50 70 Q72 62 74 38 M50 58 Q40 40 44 24 M28 54 Q22 46 24 34" stroke="url(#d-coral)" strokeWidth={11} strokeLinecap="round" fill="none" />
+    <Circle cx={44} cy={22} r={7} fill="#FFD9E4" />
+    <Circle cx={74} cy={36} r={7} fill="#FFD9E4" />
+    <Circle cx={24} cy={32} r={6.5} fill="#FFD9E4" />
+    <Gloss x={42} y={19} rx={3} ry={2} />
+    <Gloss x={72} y={33} rx={3} ry={2} />
+    <Gloss x={46} y={62} rx={2} ry={9} r={8} />
   </G>
 );
 
 const Seaweed: DecorArt = () => (
   <G>
-    <Path d="M30 100 Q18 80 32 60 Q46 40 30 20" stroke="#8FD9B0" strokeWidth={9} fill="none" strokeLinecap="round" />
-    <Path d="M50 100 Q64 78 48 55 Q36 35 52 10" stroke="#A9E6C4" strokeWidth={9} fill="none" strokeLinecap="round" />
-    <Path d="M70 100 Q58 82 72 66 Q84 50 70 34" stroke="#7CCFA3" strokeWidth={9} fill="none" strokeLinecap="round" />
-    <Ellipse cx={50} cy={100} rx={30} ry={5} fill="#F3D5B1" />
+    <Defs>{grad('d-sw', '#B7F0CF', '#5CC091')}</Defs>
+    <Shadow w={30} />
+    <Path d="M30 100 Q18 80 32 60 Q46 40 30 20" stroke="url(#d-sw)" strokeWidth={11} fill="none" strokeLinecap="round" />
+    <Path d="M50 100 Q64 78 48 55 Q36 35 52 10" stroke="#C6F5DA" strokeWidth={11} fill="none" strokeLinecap="round" />
+    <Path d="M70 100 Q58 82 72 66 Q84 50 70 34" stroke="url(#d-sw)" strokeWidth={11} fill="none" strokeLinecap="round" />
+    <Path d="M52 92 Q60 76 48 56" stroke="#fff" strokeWidth={2.4} fill="none" strokeLinecap="round" opacity={0.5} />
   </G>
 );
 
 const Starfish: DecorArt = () => (
   <G>
-    <Polygon
-      points="50,50 56,68 74,68 60,80 65,98 50,88 35,98 40,80 26,68 44,68"
-      fill="#FFCBA8"
-      stroke="#FFB080"
-      strokeWidth={3}
-      strokeLinejoin="round"
-    />
-    <Circle cx={50} cy={74} r={1.8} fill="#FFB080" />
-    <Circle cx={44} cy={80} r={1.5} fill="#FFB080" />
-    <Circle cx={56} cy={80} r={1.5} fill="#FFB080" />
-    <Circle cx={45} cy={72} r={2} fill="#4A3A48" />
-    <Circle cx={55} cy={72} r={2} fill="#4A3A48" />
-    <Path d="M46 78 Q50 82 54 78" stroke="#4A3A48" strokeWidth={1.6} fill="none" strokeLinecap="round" />
-    <Ellipse cx={50} cy={100} rx={26} ry={4} fill="#F3D5B1" />
-  </G>
-);
-
-const Chest: DecorArt = () => (
-  <G>
-    <Rect x={18} y={60} width={64} height={36} rx={8} fill="#E8B98A" stroke="#D49A66" strokeWidth={2} />
-    <Path d="M18 62 Q18 34 50 34 Q82 34 82 62 Z" fill="#F2CFA5" stroke="#D49A66" strokeWidth={2} />
-    <Rect x={45} y={34} width={10} height={62} fill="#F7DB7A" />
-    <Circle cx={50} cy={66} r={6.5} fill="#F7DB7A" stroke="#E2B94E" strokeWidth={2} />
-    <Circle cx={50} cy={66} r={2} fill="#E2B94E" />
-    <Circle cx={36} cy={33} r={4.5} fill="#F7DB7A" />
-    <Circle cx={63} cy={31} r={4} fill="#F7DB7A" />
-    <Path d="M80 22 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z" fill="#FFF3B8" />
-    <Path d="M14 40 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z" fill="#FFF3B8" />
-  </G>
-);
-
-const Lantern: DecorArt = () => (
-  <G>
-    <Circle cx={50} cy={46} r={38} fill="#FFF3B8" opacity={0.35} />
-    <Circle cx={50} cy={46} r={26} fill="#FFF3B8" opacity={0.4} />
-    <Line x1={50} y1={100} x2={50} y2={64} stroke="#CFC3F0" strokeWidth={5} strokeLinecap="round" />
-    <Rect x={34} y={26} width={32} height={40} rx={12} fill="#FFF1B0" stroke="#F4D470" strokeWidth={2.4} />
-    <Rect x={40} y={20} width={20} height={8} rx={3} fill="#E9C86A" />
-    <Ellipse cx={50} cy={48} rx={6} ry={9} fill="#FFD76E" />
-    <Ellipse cx={50} cy={100} rx={22} ry={4} fill="#F3D5B1" />
-  </G>
-);
-
-const Jelly: DecorArt = () => (
-  <G>
-    <Path d="M24 54 Q24 14 50 14 Q76 14 76 54 Q70 58 64 54 Q57 59 50 54 Q43 59 36 54 Q30 58 24 54 Z" fill="#E4D6FA" stroke="#CDB8F0" strokeWidth={2} />
-    <Path d="M36 58 Q31 74 38 86 M50 58 Q55 76 49 94 M64 58 Q69 72 62 84" stroke="#D3C0F3" strokeWidth={4} strokeLinecap="round" fill="none" />
-    <Circle cx={41} cy={34} r={3} fill="#4A3A58" />
-    <Circle cx={59} cy={34} r={3} fill="#4A3A58" />
-    <Circle cx={34} cy={42} r={4} fill="#FFB3C6" opacity={0.7} />
-    <Circle cx={66} cy={42} r={4} fill="#FFB3C6" opacity={0.7} />
-    <Path d="M45 40 Q50 45 55 40" stroke="#4A3A58" strokeWidth={2} fill="none" strokeLinecap="round" />
-    <Ellipse cx={38} cy={24} rx={6} ry={3} fill="#fff" opacity={0.6} transform="rotate(-25 38 24)" />
-  </G>
-);
-
-const ShellHouse: DecorArt = () => (
-  <G>
-    <Path d="M50 98 L10 56 Q6 24 50 14 Q94 24 90 56 Z" fill="#FFD0DC" stroke="#F58BA8" strokeWidth={2.4} strokeLinejoin="round" />
-    <Path d="M50 98 L16 50 M50 98 L28 24 M50 98 L50 14 M50 98 L72 24 M50 98 L84 50" stroke="#FBB3C7" strokeWidth={2} strokeLinecap="round" />
-    <Path d="M41 98 V82 Q41 70 50 70 Q59 70 59 82 V98 Z" fill="#B98A6B" stroke="#A67856" strokeWidth={1.6} />
-    <Circle cx={55} cy={84} r={1.4} fill="#F7DB7A" />
-    <Circle cx={30} cy={56} r={5} fill="#FFF3F6" stroke="#F58BA8" strokeWidth={1.4} />
-    <Circle cx={70} cy={56} r={5} fill="#FFF3F6" stroke="#F58BA8" strokeWidth={1.4} />
-    <Ellipse cx={50} cy={100} rx={36} ry={5} fill="#F3D5B1" />
-  </G>
-);
-
-const Castle: DecorArt = () => (
-  <G>
-    <Rect x={12} y={56} width={20} height={42} fill="#D8CEF6" stroke="#B6A8E8" strokeWidth={2} />
-    <Rect x={68} y={56} width={20} height={42} fill="#D8CEF6" stroke="#B6A8E8" strokeWidth={2} />
-    <Rect x={34} y={36} width={32} height={62} fill="#E3DBFA" stroke="#B6A8E8" strokeWidth={2} />
-    <Polygon points="8,56 22,34 36,56" fill="#FFB3C6" stroke="#F58BA8" strokeWidth={2} strokeLinejoin="round" />
-    <Polygon points="64,56 78,34 92,56" fill="#FFB3C6" stroke="#F58BA8" strokeWidth={2} strokeLinejoin="round" />
-    <Polygon points="32,36 50,10 68,36" fill="#FFB3C6" stroke="#F58BA8" strokeWidth={2} strokeLinejoin="round" />
-    <Line x1={50} y1={10} x2={50} y2={2} stroke="#B6A8E8" strokeWidth={2} />
-    <Path d="M50 2 L62 6 L50 10 Z" fill="#FFEFA8" />
-    <Path d="M43 98 V80 Q43 70 50 70 Q57 70 57 80 V98 Z" fill="#A596DD" />
-    <Circle cx={22} cy={68} r={4} fill="#fff" stroke="#B6A8E8" strokeWidth={1.6} />
-    <Circle cx={78} cy={68} r={4} fill="#fff" stroke="#B6A8E8" strokeWidth={1.6} />
-    <Circle cx={50} cy={52} r={5} fill="#fff" stroke="#B6A8E8" strokeWidth={1.6} />
-    <Ellipse cx={50} cy={100} rx={44} ry={4} fill="#F3D5B1" />
+    <Defs>{grad('d-star', '#FFDAB8', '#FF9F76')}</Defs>
+    <Shadow w={24} />
+    <Path d="M50 48 Q54 62 58 66 Q70 66 76 66 Q68 76 62 80 Q64 90 66 98 Q56 92 50 88 Q44 92 34 98 Q36 90 38 80 Q32 76 24 66 Q30 66 42 66 Q46 62 50 48 Z" fill="url(#d-star)" strokeLinejoin="round" stroke="url(#d-star)" strokeWidth={6} />
+    <Gloss x={46} y={62} rx={5} ry={2.4} r={-30} />
+    <Rect x={44} y={72} width={4.6} height={5} rx={1.4} fill="#4A3446" />
+    <Rect x={54} y={72} width={4.6} height={5} rx={1.4} fill="#4A3446" />
+    <Path d="M48 82 Q51 85 54 82" stroke="#4A3446" strokeWidth={1.6} fill="none" strokeLinecap="round" />
+    <Circle cx={42} cy={80} r={2.6} fill="#FF8FA8" opacity={0.6} />
+    <Circle cx={60} cy={80} r={2.6} fill="#FF8FA8" opacity={0.6} />
   </G>
 );
 
 const Fish: DecorArt = () => (
   <G>
-    <G>
-      <Polygon points="58,40 78,26 78,54" fill="#FFC4A3" stroke="#FFA67A" strokeWidth={2} strokeLinejoin="round" />
-      <Ellipse cx={40} cy={40} rx={22} ry={15} fill="#FFD3B5" stroke="#FFA67A" strokeWidth={2} />
-      <Path d="M36 28 Q42 18 50 28" fill="#FFC4A3" stroke="#FFA67A" strokeWidth={2} strokeLinejoin="round" />
-      <Circle cx={28} cy={37} r={3.4} fill="#4A3A48" />
-      <Circle cx={29} cy={36} r={1.1} fill="#fff" />
-      <Circle cx={30} cy={46} r={4} fill="#FFB3C6" opacity={0.7} />
-      <Path d="M25 44 Q29 48 33 44" stroke="#4A3A48" strokeWidth={1.6} fill="none" strokeLinecap="round" />
-    </G>
-    <G transform="translate(26 40) scale(0.62)">
-      <Polygon points="58,40 78,26 78,54" fill="#C9ECDA" stroke="#8ED2B0" strokeWidth={2.4} strokeLinejoin="round" />
-      <Ellipse cx={40} cy={40} rx={22} ry={15} fill="#D6F3E4" stroke="#8ED2B0" strokeWidth={2.4} />
-      <Circle cx={28} cy={37} r={3.4} fill="#4A3A48" />
-      <Circle cx={29} cy={36} r={1.1} fill="#fff" />
-    </G>
-    <Circle cx={14} cy={30} r={3} fill="#EAF8FD" stroke="#BFE3F7" strokeWidth={1.2} />
-    <Circle cx={9} cy={20} r={2} fill="#EAF8FD" stroke="#BFE3F7" strokeWidth={1.2} />
+    <Defs>
+      {grad('d-f1', '#FFC9A0', '#FF8F66')}
+      {grad('d-f2', '#CFF5E4', '#7FD8B4')}
+    </Defs>
+    <Path d="M16 34 Q6 24 10 20 Q22 26 24 34 Q22 42 10 48 Q6 44 16 34 Z" fill="#FF8F66" />
+    <Ellipse cx={44} cy={34} rx={26} ry={17} fill="url(#d-f1)" />
+    <Path d="M34 18 Q42 8 52 20 Q44 22 34 18 Z" fill="#FF8F66" />
+    <Gloss x={40} y={24} rx={13} ry={4} r={-6} />
+    <Rect x={58} y={27} width={6} height={6.5} rx={1.6} fill="#3B2A48" />
+    <Path d="M66 40 Q62 43 58 41" stroke="#3B2A48" strokeWidth={1.4} fill="none" strokeLinecap="round" />
+    <Path d="M52 70 Q46 64 48 60 Q58 64 60 70 Q58 76 48 80 Q46 76 52 70 Z" fill="#5FC79C" />
+    <Ellipse cx={72} cy={70} rx={20} ry={12} fill="url(#d-f2)" transform="translate(-2 0)" />
+    <Gloss x={68} y={64} rx={9} ry={3} />
+    <Rect x={80} y={65} width={4.6} height={5} rx={1.4} fill="#2F4A44" />
+    <Circle cx={82} cy={20} r={3.4} fill="#fff" opacity={0.6} />
+    <Circle cx={90} cy={12} r={2.2} fill="#fff" opacity={0.6} />
+  </G>
+);
+
+const Chest: DecorArt = () => (
+  <G>
+    <Defs>
+      {grad('d-ch1', '#F2CBA0', '#C98E5C')}
+      {grad('d-ch2', '#FFE7BC', '#E7B87E')}
+      {grad('d-gold', '#FFF1A8', '#E8B83C')}
+    </Defs>
+    <Shadow w={34} />
+    <Rect x={16} y={58} width={68} height={38} rx={10} fill="url(#d-ch1)" />
+    <Path d="M16 62 Q16 30 50 30 Q84 30 84 62 Z" fill="url(#d-ch2)" />
+    <Rect x={44} y={30} width={12} height={66} fill="url(#d-gold)" />
+    <Circle cx={50} cy={64} r={7.5} fill="url(#d-gold)" />
+    <Circle cx={50} cy={64} r={2.4} fill="#C99A2E" />
+    <Gloss x={32} y={42} rx={11} ry={3.4} r={-18} />
+    <Circle cx={30} cy={32} r={5} fill="url(#d-gold)" />
+    <Circle cx={66} cy={30} r={4.4} fill="url(#d-gold)" />
+    <Path d="M82 18 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z" fill="#FFF7C8" />
+    <Path d="M12 38 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z" fill="#FFF7C8" />
+  </G>
+);
+
+const Lantern: DecorArt = () => (
+  <G>
+    <Defs>
+      <RadialGradient id="d-glow" cx="0.5" cy="0.5" rx="0.5" ry="0.5">
+        <Stop offset="0" stopColor="#FFF3B0" stopOpacity={0.9} />
+        <Stop offset="1" stopColor="#FFF3B0" stopOpacity={0} />
+      </RadialGradient>
+      {grad('d-lamp', '#FFF6C4', '#FFC95E')}
+      {grad('d-pole', '#E2D6FA', '#A99BDD')}
+    </Defs>
+    <Shadow w={20} />
+    <Circle cx={50} cy={38} r={38} fill="url(#d-glow)" />
+    <Rect x={46} y={52} width={8} height={46} rx={4} fill="url(#d-pole)" />
+    <Ellipse cx={50} cy={98} rx={16} ry={5} fill="url(#d-pole)" />
+    <Rect x={36} y={18} width={28} height={36} rx={13} fill="url(#d-lamp)" />
+    <Rect x={40} y={12} width={20} height={9} rx={4.5} fill="url(#d-pole)" />
+    <Gloss x={44} y={28} rx={4} ry={8} r={10} />
+    <Circle cx={50} cy={38} r={5} fill="#fff" opacity={0.8} />
+  </G>
+);
+
+const Jelly: DecorArt = () => (
+  <G>
+    <Defs>{grad('d-jl', '#F2E8FF', '#C7B2F5')}</Defs>
+    <Path d="M50 70 Q46 82 52 94 M38 68 Q32 80 36 90 M62 68 Q68 80 64 90" stroke="#D5C4F8" strokeWidth={4} fill="none" strokeLinecap="round" />
+    <Path d="M18 62 Q18 14 50 14 Q82 14 82 62 Q72 70 62 62 Q50 74 38 62 Q28 70 18 62 Z" fill="url(#d-jl)" opacity={0.95} />
+    <Gloss x={36} y={30} rx={11} ry={5} r={-28} />
+    <Rect x={38} y={44} width={5} height={6} rx={1.6} fill="#4A3A68" />
+    <Rect x={57} y={44} width={5} height={6} rx={1.6} fill="#4A3A68" />
+    <Path d="M45 53 Q50 57 55 53" stroke="#4A3A68" strokeWidth={1.6} fill="none" strokeLinecap="round" />
+    <Circle cx={31} cy={52} r={4.4} fill="#FFA9C6" opacity={0.6} />
+    <Circle cx={69} cy={52} r={4.4} fill="#FFA9C6" opacity={0.6} />
+  </G>
+);
+
+const ShellHouse: DecorArt = () => (
+  <G>
+    <Defs>{grad('d-sh', '#FFE0EA', '#F59CBB')}</Defs>
+    <Shadow w={38} />
+    <Path d="M50 98 L10 56 Q6 22 50 14 Q94 22 90 56 Z" fill="url(#d-sh)" />
+    <Path d="M50 98 L20 50 M50 98 L34 26 M50 98 L50 16 M50 98 L66 26 M50 98 L80 50" stroke="#F7A9C4" strokeWidth={2.4} strokeLinecap="round" opacity={0.7} />
+    <Gloss x={32} y={32} rx={9} ry={4} r={-38} />
+    <Path d="M40 98 Q40 74 50 74 Q60 74 60 98 Z" fill="#B97A8E" />
+    <Path d="M43 98 Q43 78 50 78 Q57 78 57 98 Z" fill="#8E5870" />
+    <Circle cx={55} cy={90} r={1.6} fill="#FFE6A8" />
+    <Path d="M84 22 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z" fill="#FFF7C8" />
+  </G>
+);
+
+const Castle: DecorArt = () => (
+  <G>
+    <Defs>
+      {grad('d-ca', '#E9E2FF', '#B7A8EA')}
+      {grad('d-roof', '#FFD3E6', '#F08FB6')}
+    </Defs>
+    <Shadow w={40} />
+    <Rect x={8} y={54} width={22} height={44} rx={3} fill="url(#d-ca)" />
+    <Rect x={70} y={54} width={22} height={44} rx={3} fill="url(#d-ca)" />
+    <Rect x={30} y={34} width={40} height={64} rx={3} fill="url(#d-ca)" />
+    <Path d="M4 56 L19 28 L34 56 Z" fill="url(#d-roof)" />
+    <Path d="M66 56 L81 28 L96 56 Z" fill="url(#d-roof)" />
+    <Path d="M26 36 L50 -2 L74 36 Z" fill="url(#d-roof)" />
+    <Path d="M50 -2 L50 -14 L62 -9 L50 -5" fill="#FFF0A0" />
+    <Path d="M42 98 Q42 76 50 76 Q58 76 58 98 Z" fill="#8F7FCB" />
+    <Circle cx={50} cy={50} r={5} fill="#FFF3B8" />
+    <Rect x={16} y={66} width={6} height={9} rx={3} fill="#FFF3B8" />
+    <Rect x={78} y={66} width={6} height={9} rx={3} fill="#FFF3B8" />
+    <Gloss x={38} y={46} rx={3} ry={12} r={0} />
+    <Gloss x={20} y={36} rx={5} ry={2} r={-40} />
   </G>
 );
 
