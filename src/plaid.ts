@@ -49,6 +49,26 @@ function saveItems(items: Item[]) {
 
 export const linkedCount = () => getItems().length;
 
+/** For the transfer file. Access tokens are useless without the Plaid secret held by the worker. */
+export const exportItems = (): Item[] => getItems();
+
+/** Restores bank connections from a transfer file; ignores anything malformed. */
+export function importItems(raw: unknown): number {
+  if (!Array.isArray(raw)) return 0;
+  const items: Item[] = [];
+  for (const r of raw) {
+    if (r && typeof r.accessToken === 'string' && typeof r.itemId === 'string') {
+      items.push({
+        accessToken: r.accessToken,
+        itemId: r.itemId,
+        ...(typeof r.cursor === 'string' ? { cursor: r.cursor } : {}),
+      });
+    }
+  }
+  if (items.length) saveItems(items);
+  return items.length;
+}
+
 /** Forget linked banks on this device (does not revoke them at Plaid). */
 export function clearPlaid() {
   localStorage.removeItem(ITEMS_KEY);

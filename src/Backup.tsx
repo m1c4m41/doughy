@@ -2,18 +2,18 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { exportData, importData } from './db';
+import { exportItems, importItems } from './plaid';
 import { confirmDestructive } from './ui';
 
-async function shareOrDownload(json: string): Promise<string> {
-  const name = `budget-backup-${new Date().toISOString().slice(0, 10)}.json`;
+async function shareOrDownload(json: string, name: string): Promise<string> {
   const file = new File([json], name, { type: 'application/json' });
   const nav = navigator as Navigator & { canShare?: (d: object) => boolean };
   if (nav.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: name });
-      return 'Backup shared. Save it to Files or iCloud Drive.';
+      return 'File shared. Save it to Files or iCloud Drive.';
     } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return 'Backup cancelled.';
+      if (e instanceof DOMException && e.name === 'AbortError') return 'Cancelled.';
       // fall through to a plain download
     }
   }
@@ -25,15 +25,23 @@ async function shareOrDownload(json: string): Promise<string> {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return `Backup downloaded as ${name}.`;
+  return `Downloaded ${name}.`;
 }
 
 export default function Backup({ onChanged }: { onChanged: () => void }) {
   const [status, setStatus] = useState('');
+  const day = new Date().toISOString().slice(0, 10);
 
-  const doExport = async () => {
+  const doExport = async (withBank: boolean) => {
     try {
-      setStatus(await shareOrDownload(await exportData()));
+      let json = await exportData();
+      if (withBank) {
+        const parsed = JSON.parse(json);
+        parsed.plaid = exportItems();
+        json = JSON.stringify(parsed, null, 2);
+      }
+      const name = withBank ? `budget-transfer-${day}.json` : `budget-backup-${day}.json`;
+      setStatus(await shareOrDownload(json, name));
     } catch (e) {
       setStatus(e instanceof Error ? e.message : String(e));
     }
@@ -44,14 +52,22 @@ export default function Backup({ onChanged }: { onChanged: () => void }) {
       const pick = await DocumentPicker.getDocumentAsync({ type: ['application/json', '*/*'], copyToCacheDirectory: true });
       if (pick.canceled) return;
       const text = await (pick.assets[0].file as Blob).text();
+      let plaid: unknown;
+      try {
+        plaid = JSON.parse(text).plaid;
+      } catch {
+        // importData reports the problem below
+      }
       confirmDestructive(
-        'Restore this backup?',
-        'This replaces everything currently in the app with the backup.',
+        'Restore this file?',
+        'This replaces everything currently in the app with the file.' +
+          (Array.isArray(plaid) && plaid.length ? ' It also restores the bank connection.' : ''),
         'Restore',
         async () => {
           try {
             const n = await importData(text);
-            setStatus(`Restored ${n} transactions.`);
+            const banks = importItems(plaid);
+            setStatus(`Restored ${n} transactions${banks ? ` and ${banks} bank connection${banks > 1 ? 's' : ''}` : ''}.`);
             onChanged();
           } catch (e) {
             setStatus(e instanceof Error ? e.message : String(e));
@@ -65,16 +81,22 @@ export default function Backup({ onChanged }: { onChanged: () => void }) {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.bold}>Backup</Text>
+      <Text style={styles.bold}>Backup and transfer</Text>
       <Text style={styles.muted}>
-        Your data lives only in this browser on this phone. Save a copy now and then. Bank connections are not
-        included, so after a restore on a new device you would reconnect your bank.
+        Your data lives only in this browser on this phone. Save a copy now and then.
       </Text>
-      <Pressable style={styles.button} onPress={doExport}>
+      <Pressable style={styles.button} onPress={() => doExport(false)}>
         <Text style={styles.buttonText}>Save backup</Text>
       </Pressable>
+      <Text style={styles.muted}>
+        To move a bank connection made in Safari into the home-screen app, use the transfer file. It includes the
+        connection key, so delete the file after you restore it.
+      </Text>
+      <Pressable style={[styles.button, styles.secondary]} onPress={() => doExport(true)}>
+        <Text style={styles.buttonText}>Save transfer file (with bank connection)</Text>
+      </Pressable>
       <Pressable style={[styles.button, styles.secondary]} onPress={doRestore}>
-        <Text style={styles.buttonText}>Restore from backup</Text>
+        <Text style={styles.buttonText}>Restore from file</Text>
       </Pressable>
       {status ? <Text style={styles.muted}>{status}</Text> : null}
     </View>
