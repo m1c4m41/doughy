@@ -4,11 +4,11 @@ compatibility_date = "2026-12-01"
 
 [vars]
 # "sandbox" = fake banks and fake data. Switch to "production" for real accounts.
-PLAID_ENV = "sandbox"
+PLAID_ENV = "production"
 ALLOWED_ORIGINS = "https://m1c4m41.github.io,http://localhost:8099"
 # Needed only for banks that log in on their own site (Chase, etc.). Must also be added
 # in the Plaid dashboard under Developers > API > Allowed redirect URIs.
-REDIRECT_URI = ""
+REDIRECT_URI = "https://m1c4m41.github.io/doughy/"
 
 # Secrets are NOT stored here. Set them with:
 #   npx wrangler secret put PLAID_CLIENT_ID
