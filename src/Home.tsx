@@ -181,15 +181,16 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
         </Card>
       ) : null}
 
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} tint="#FFF9E3">
-        <Shell size={40} />
-        <View style={{ flex: 1 }}>
-          <T v="big" style={{ fontSize: 28 }}>{fmtMoney(free)}</T>
-          <T v="small">shells in {data.otterName}'s pouch · 1 shell = $1</T>
+      <Card tint="#FFF9E3" style={{ gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Shell size={40} />
+          <T v="big" style={{ fontSize: 30 }}>{fmtMoney(free)}</T>
         </View>
-        <Btn small tone="mint" label="+ Cash" onPress={() => { setErr(''); setLine(''); setCash(true); }} />
-        <Btn small tone="soft" label="Edit" onPress={() => { setErr(''); setFixAmt(String(free)); setFix(true); }} />
-        <Btn small label="Hand out" disabled={data.envelopes.length + data.bills.length + data.goals.length === 0} onPress={() => { setErr(''); setHandOut(true); }} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn small tone="mint" label="+ Cash" onPress={() => { setErr(''); setLine(''); setCash(true); }} style={{ flex: 1 }} />
+          <Btn small tone="soft" label="Edit" onPress={() => { setErr(''); setFixAmt(String(free)); setFix(true); }} style={{ flex: 1 }} />
+          <Btn small label="Hand out" disabled={data.envelopes.length + data.bills.length + data.goals.length === 0} onPress={() => { setErr(''); setHandOut(true); }} style={{ flex: 1 }} />
+        </View>
       </Card>
 
       <Card>
