@@ -96,7 +96,7 @@ export default function Notebook() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <Chip label={t.category} color={colorOf(t.category)} />
               {time ? <T v="tiny">{time}</T> : null}
-              {withAccount && a ? <T v="tiny">{kindName[a.kind]}</T> : null}
+              {withAccount && a && a.kind !== 'card' ? <T v="tiny">{kindName[a.kind]}</T> : null}
             </View>
           </View>
           <T v="body" style={{ fontWeight: '700', color: t.amount > 0 ? '#4FAE82' : C.ink }}>{t.amount > 0 ? '+' : ''}{fmtMoney(t.amount)}</T>
@@ -175,7 +175,7 @@ export default function Notebook() {
         ? pendingGroups.map((g) => (
             <Card key={g.key} style={{ backgroundColor: '#FFFDF4', gap: 0, padding: 0, overflow: 'hidden' }}>
               <View style={{ padding: 14, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Chip label={g.label} color={KIND_COLOR[g.kind]} />
+                {g.kind === 'card' ? null : <Chip label={g.label} color={KIND_COLOR[g.kind]} />}
                 <T v="tiny" style={{ flex: 1 }}>{g.sub}</T>
                 <T v="small" style={{ fontWeight: '700' }}>{fmtMoney(g.total)}</T>
               </View>
