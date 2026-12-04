@@ -59,6 +59,10 @@ async function plaid(env, path, body) {
 }
 
 // Keep only what the app needs, so less data crosses the wire.
+function slimAccount(a) {
+  return { id: a.account_id, name: a.name || a.official_name || 'Account', mask: a.mask || '', type: a.type || '', subtype: a.subtype || '' };
+}
+
 function slimTxn(t) {
   return {
     id: t.transaction_id,
@@ -66,6 +70,8 @@ function slimTxn(t) {
     name: t.merchant_name || t.name,
     amount: t.amount, // Plaid: positive = money out
     pending: !!t.pending,
+    account: t.account_id || null,
+    time: t.datetime || t.authorized_datetime || null, // many banks only give a date
     category: t.personal_finance_category?.primary || null,
     detail: t.personal_finance_category?.detailed || null,
   };
@@ -122,17 +128,19 @@ const routes = {
     const added = [];
     const modified = [];
     const removed = [];
+    const accounts = new Map();
     for (let page = 0; page < 40; page++) {
       const data = await plaid(env, '/transactions/sync', {
         access_token: input.access_token,
         cursor,
         count: 500,
       });
+      for (const a of data.accounts || []) accounts.set(a.account_id, slimAccount(a));
       added.push(...data.added.map(slimTxn));
       modified.push(...data.modified.map(slimTxn));
       removed.push(...data.removed.map((r) => r.transaction_id));
       cursor = data.next_cursor;
-      if (!data.has_more) return { added, modified, removed, next_cursor: cursor };
+      if (!data.has_more) return { added, modified, removed, next_cursor: cursor, accounts: [...accounts.values()] };
     }
     throw badRequest('Too many pages; try again');
   },

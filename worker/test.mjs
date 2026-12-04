@@ -29,12 +29,14 @@ globalThis.fetch = async (url, init) => {
       merchant_name: id === 't1' ? 'Whole Foods' : null,
       amount: 12.5,
       pending: false,
-      account_id: 'SECRET-ACCOUNT',
+      account_id: 'acc-1',
+      datetime: '2026-12-01T15:42:00Z',
       personal_finance_category: { primary: 'FOOD_AND_DRINK', detailed: 'FOOD_AND_DRINK_GROCERIES' },
     });
+    const accounts = [{ account_id: 'acc-1', name: 'EveryDay Checking', mask: '1234', type: 'depository', subtype: 'checking', balances: { current: 99999 } }];
     return body.cursor
-      ? json({ added: [tx('t2')], modified: [], removed: [{ transaction_id: 't0' }], next_cursor: 'c2', has_more: false })
-      : json({ added: [tx('t1')], modified: [], removed: [], next_cursor: 'c1', has_more: true });
+      ? json({ accounts, added: [tx('t2')], modified: [], removed: [{ transaction_id: 't0' }], next_cursor: 'c2', has_more: false })
+      : json({ accounts, added: [tx('t1')], modified: [], removed: [], next_cursor: 'c1', has_more: true });
   }
   return json({}, 404);
 };
@@ -81,7 +83,11 @@ assert.deepEqual(s.removed, ['t0']);
 assert.equal(s.next_cursor, 'c2');
 assert.equal(s.added[0].name, 'Whole Foods');
 assert.equal(s.added[1].name, 'RAW t2');
-assert.equal('account_id' in s.added[0], false, 'extra fields stripped');
+assert.equal('account_id' in s.added[0], false, 'raw plaid field names stripped');
+assert.equal(s.added[0].account, 'acc-1');
+assert.equal(s.added[0].time, '2026-12-01T15:42:00Z');
+assert.deepEqual(s.accounts, [{ id: 'acc-1', name: 'EveryDay Checking', mask: '1234', type: 'depository', subtype: 'checking' }]);
+assert.equal(JSON.stringify(s).includes('99999'), false, 'balances never leave the worker');
 // diagnose: shapes only, never values
 r = await call('/diagnose', {}, ok);
 const dg = await r.json();

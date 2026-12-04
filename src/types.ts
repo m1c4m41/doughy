@@ -6,7 +6,12 @@ export type Txn = {
   category: string; // an envelope name, or Bills / Income / Other
   plaidId?: string;
   pending?: boolean; // the bank has not finished posting it yet
+  account?: string; // which bank account (a key of AppData.accounts)
+  time?: string; // full date and time from the bank, when it gives one
 };
+
+export type AccountKind = 'checking' | 'savings' | 'card' | 'other';
+export type BankAccount = { name: string; mask: string; kind: AccountKind };
 
 /** A transaction pulled from a bank sync. plaidId makes re-syncing idempotent. */
 export type SyncTxn = Omit<Txn, 'id'> & { plaidId: string };
@@ -94,6 +99,7 @@ export type AppData = {
   thriftPearls: Record<string, number>; // pearls earned per month (YYYY-MM) for spending under 30% of income
   ownedDecor: string[]; // every decoration and friend bought (repeats allowed)
   placed: Placed[]; // decorations standing in the city
+  accounts: Record<string, BankAccount>; // bank accounts seen by the sync
   categoryLinks: Record<string, string>; // bank category name -> the envelope its spending comes out of
   merchantRules: Record<string, string>; // shop name (as in the bank text) -> the category you chose for it
 };

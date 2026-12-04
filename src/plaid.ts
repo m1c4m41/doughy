@@ -2,7 +2,7 @@
 // Plaid access tokens are useless without the Plaid secret, which lives only on the worker.
 import { toast } from './ui';
 import { applySync } from './db';
-import type { SyncTxn } from './types';
+import type { AccountKind, BankAccount, SyncTxn } from './types';
 
 const CFG_KEY = 'budget.plaid.cfg';
 const ITEMS_KEY = 'budget.plaid.items';
@@ -16,6 +16,8 @@ type WireTxn = {
   name: string;
   amount: number;
   pending: boolean;
+  account?: string | null;
+  time?: string | null;
   category: string | null;
   detail: string | null;
 };
@@ -218,10 +220,22 @@ export function toSyncTxn(t: WireTxn): SyncTxn | null {
     amount: -t.amount, // Plaid: positive = money out. This app: negative = spending.
     category: mapCategory(t.category, t.detail),
     ...(t.pending ? { pending: true } : {}),
+    ...(t.account ? { account: t.account } : {}),
+    ...(t.time ? { time: t.time } : {}),
   };
 }
 
+type WireAccount = { id: string; name: string; mask: string; type: string; subtype: string };
+
+export function accountKind(a: { type: string; subtype: string }): AccountKind {
+  if (a.type === 'credit') return 'card';
+  if (a.subtype === 'checking') return 'checking';
+  if (['savings', 'cd', 'money market', 'cash management'].includes(a.subtype)) return 'savings';
+  return 'other';
+}
+
 type SyncResponse = {
+  accounts?: WireAccount[];
   added: WireTxn[];
   modified: WireTxn[];
   removed: string[];
@@ -231,13 +245,15 @@ type SyncResponse = {
 async function syncItem(item: Item, announce: boolean) {
   const r = await api<SyncResponse>('/sync', { access_token: item.accessToken, cursor: item.cursor });
   const upserts = [...r.added, ...r.modified].map(toSyncTxn).filter((x): x is SyncTxn => x !== null);
-  const res = await applySync(upserts, r.removed, announce);
+  const accounts: Record<string, BankAccount> = {};
+  for (const a of r.accounts ?? []) accounts[a.id] = { name: a.name, mask: a.mask, kind: accountKind(a) };
+  const res = await applySync(upserts, r.removed, announce, accounts);
   item.cursor = r.next_cursor;
-  return res;
+  return { ...res, gotAccounts: (r.accounts ?? []).length > 0 };
 }
 
 const LAST_KEY = 'budget.plaid.last';
-const BACKFILL_KEY = 'budget.plaid.all2';
+const BACKFILL_KEY = 'budget.plaid.acct3';
 let syncing = false;
 export function lastSyncInfo(): { at: number; msg: string } | null {
   try {
@@ -285,11 +301,20 @@ async function syncAllItems(items: Item[]): Promise<string> {
   let updated = 0;
   let removed = 0;
   // Older versions skipped pending items, transfers and card payments. Read everything once more to fill those in.
-  const backfill = !localStorage.getItem(BACKFILL_KEY);
-  if (backfill) for (const it of items) delete it.cursor;
+  // The sync server must also be the newer version that names each account; until it is, retry at most once a day.
+  const lastTry = Number(localStorage.getItem(BACKFILL_KEY + '.try') ?? 0);
+  const backfill = !localStorage.getItem(BACKFILL_KEY) && Date.now() - lastTry > 24 * 3600 * 1000;
+  let gotAccounts = false;
+  if (backfill) {
+    for (const it of items) delete it.cursor;
+    try {
+      localStorage.setItem(BACKFILL_KEY + '.try', String(Date.now()));
+    } catch {}
+  }
   const announce = !backfill && lastSyncInfo() !== null; // the first sync loads history quietly
   for (const item of items) {
     const r = await syncItem(item, announce);
+    if (r.gotAccounts) gotAccounts = true;
     r.messages.slice(0, 4).forEach((m) => toast(m));
     if (r.messages.length > 4) toast(`and ${r.messages.length - 4} more new transactions. check the app!`);
     saveItems(items); // persist the new cursor after each bank
@@ -297,7 +322,7 @@ async function syncAllItems(items: Item[]): Promise<string> {
     updated += r.updated;
     removed += r.removed;
   }
-  if (backfill) {
+  if (backfill && gotAccounts) {
     try {
       localStorage.setItem(BACKFILL_KEY, '1');
     } catch {}

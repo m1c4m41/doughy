@@ -5,7 +5,7 @@ import { DECOR } from './art';
 import { FRIENDS } from './friends';
 import * as L from './logic';
 import { MAX_PLACED, STARTER_ENVELOPES, isFriend } from './types';
-import type { AppData, Bill, Envelope, Frequency, Goal, Income, IncomeFrequency, LedgerEntry, SyncTxn, Txn } from './types';
+import type { AppData, BankAccount, Bill, Envelope, Frequency, Goal, Income, IncomeFrequency, LedgerEntry, SyncTxn, Txn } from './types';
 
 export type { AppData, Txn, SyncTxn, Envelope, Bill, Goal, Income } from './types';
 
@@ -33,6 +33,7 @@ export function emptyData(): AppData {
     placed: [],
     categoryLinks: {},
     merchantRules: {},
+    accounts: {},
   };
 }
 
@@ -52,7 +53,7 @@ export function sanitize(raw: any): AppData {
   if (!raw || typeof raw !== 'object') return d;
   d.txns = list(raw.txns, (t): Txn | null =>
     t && L.isDateStr(t.date) && isStr(t.description) && isNum(t.amount) && isStr(t.category)
-      ? { id: 0, date: t.date, description: t.description, amount: t.amount, category: t.category, ...(isStr(t.plaidId) ? { plaidId: t.plaidId } : {}), ...(t.pending === true ? { pending: true } : {}) }
+      ? { id: 0, date: t.date, description: t.description, amount: t.amount, category: t.category, ...(isStr(t.plaidId) ? { plaidId: t.plaidId } : {}), ...(t.pending === true ? { pending: true } : {}), ...(isStr(t.account) ? { account: t.account } : {}), ...(isStr(t.time) ? { time: t.time } : {}) }
       : null
   ).map((t, i) => ({ ...t, id: i + 1 }));
   d.nextId = d.txns.length + 1;
@@ -91,6 +92,11 @@ export function sanitize(raw: any): AppData {
     }
   }
   d.bonusPearls = isNum(raw.bonusPearls) ? Math.max(0, Math.floor(raw.bonusPearls)) : 0;
+  if (raw.accounts && typeof raw.accounts === 'object') {
+    for (const [id, a] of Object.entries(raw.accounts as Record<string, any>).slice(0, 40)) {
+      if (a && isStr(a.name) && ['checking', 'savings', 'card', 'other'].includes(a.kind)) d.accounts[id] = { name: a.name.slice(0, 60), mask: isStr(a.mask) ? a.mask.slice(0, 8) : '', kind: a.kind };
+    }
+  }
   for (const key of ['categoryLinks', 'merchantRules'] as const) {
     const src = raw[key];
     if (src && typeof src === 'object') {
@@ -361,7 +367,7 @@ export function setEnvelopeLink(envId: string, category: string, on: boolean) {
   set({ ...data, categoryLinks: links });
 }
 
-export async function applySync(upserts: SyncTxn[], removedIds: string[], announce = false): Promise<{ added: number; updated: number; removed: number; messages: string[] }> {
+export async function applySync(upserts: SyncTxn[], removedIds: string[], announce = false, accounts: Record<string, BankAccount> = {}): Promise<{ added: number; updated: number; removed: number; messages: string[] }> {
   const txns = data.txns.map((t) => ({ ...t }));
   const byPlaid = new Map(txns.filter((t) => t.plaidId).map((t) => [t.plaidId as string, t]));
   let nextId = data.nextId;
@@ -377,6 +383,8 @@ export async function applySync(upserts: SyncTxn[], removedIds: string[], announ
       existing.amount = u.amount;
       if (u.pending) existing.pending = true;
       else delete existing.pending;
+      if (u.account) existing.account = u.account;
+      if (u.time) existing.time = u.time;
       updated++;
     } else {
       const learned = data.merchantRules[L.merchantKey(u.description)];
@@ -390,7 +398,7 @@ export async function applySync(upserts: SyncTxn[], removedIds: string[], announ
   const gone = new Set(removedIds);
   const kept = txns.filter((t) => !(t.plaidId && gone.has(t.plaidId)));
   const before = data;
-  set({ ...data, txns: kept, nextId });
+  set({ ...data, txns: kept, nextId, accounts: { ...data.accounts, ...accounts } });
   // only recent spending, and never on the very first sync (that would announce months of history)
   const cutoff = L.addDays(L.todayStr(), -7);
   const recent = fresh.filter((u) => u.date >= cutoff);

@@ -8,6 +8,7 @@ import { C } from './theme';
 import { SPECIAL_CATEGORIES } from './types';
 
 const SPECIAL_COLOR: Record<string, string> = { Bills: C.skyDeep, Income: C.mintDeep, Reimbursement: '#8FD3D9', Transfer: '#B8C4D6', Other: '#C9CBE0' };
+const KIND_COLOR: Record<string, string> = { checking: '#BDE8CF', savings: '#D5CBF5', card: '#FFD3B5', other: '#C9CBE0' };
 const FALLBACK = ['#FFB3C6', '#BDE8CF', '#FFD3B5', '#D5CBF5', '#B9D6F2', '#FFEFA8', '#C6EEF2', '#F6C6E3'];
 const monthLabel = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
@@ -43,6 +44,7 @@ export default function Notebook() {
   const [month, setMonth] = useState(monthOf(todayStr()));
   const [pick, setPick] = useState<number | null>(null);
   const [tab, setTab] = useState<'posted' | 'pending'>('posted');
+  const [kind, setKind] = useState<string>('all');
 
   const colorOf = useMemo(() => {
     const m = new Map<string, string>();
@@ -53,13 +55,61 @@ export default function Notebook() {
   const { slices, total } = distribution(data.txns, month);
   const th = thriftStatus(data, month);
   const isNow = month === monthOf(todayStr());
-  const byNewest = (a: { date: string; id: number }, b: { date: string; id: number }) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id);
+  const byNewest = (a: { date: string; id: number; time?: string }, b: { date: string; id: number; time?: string }) =>
+    a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.time && b.time && a.time !== b.time ? (a.time < b.time ? 1 : -1) : b.id - a.id;
   const pendingAll = data.txns.filter((t) => t.pending).sort(byNewest);
-  const list = tab === 'pending' ? pendingAll : data.txns.filter((t) => !t.pending && monthOf(t.date) === month).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
+  const list = tab === 'pending' ? pendingAll : data.txns.filter((t) => !t.pending && monthOf(t.date) === month).sort(byNewest);
   const cats = [...data.envelopes.map((e) => e.name), ...SPECIAL_CATEGORIES];
   const picked = data.txns.find((t) => t.id === pick);
 
+  const acctOf = (t: { account?: string }) => (t.account ? data.accounts[t.account] : undefined);
+  const kindName: Record<string, string> = { checking: 'Checking', savings: 'Savings', card: 'Card', other: 'Other' };
+  const kindsSeen = (['checking', 'savings', 'card', 'other'] as const).filter((k) => data.txns.some((t) => !t.pending && (acctOf(t)?.kind ?? 'other') === k));
+  const kindOptions = kindsSeen.length > 1 || Object.keys(data.accounts).length > 0 ? [{ value: 'all', label: 'All' }, ...kindsSeen.map((k) => ({ value: k as string, label: kindName[k] }))] : [];
+  const shown = tab === 'posted' && kind !== 'all' ? list.filter((t) => (acctOf(t)?.kind ?? 'other') === kind) : list;
+  const pendingGroups = (() => {
+    const m = new Map<string, { key: string; label: string; sub: string; kind: 'checking' | 'savings' | 'card' | 'other'; total: number; items: typeof pendingAll }>();
+    for (const t of pendingAll) {
+      const a = acctOf(t);
+      const key = t.account ?? 'none';
+      if (!m.has(key)) m.set(key, { key, label: a ? kindName[a.kind] : 'Account unknown', sub: a ? `${a.name}${a.mask ? ` ••${a.mask}` : ''}` : 'Sync again to learn which account', kind: a?.kind ?? 'other', total: 0, items: [] });
+      const g = m.get(key)!;
+      g.items.push(t);
+      g.total += t.amount;
+    }
+    return [...m.values()];
+  })();
+  const timeOf = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  };
+  const rowFor = (t: (typeof data.txns)[number], withAccount: boolean) => {
+    const a = acctOf(t);
+    const time = timeOf(t.time);
+    return (
+      <View key={t.id}>
+        {rowHead(t)}
+        <Pressable onPress={() => setPick(t.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#F1EBD8' }}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <T v="body" numberOfLines={1}>{t.description}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Chip label={t.category} color={colorOf(t.category)} />
+              {time ? <T v="tiny">{time}</T> : null}
+              {withAccount && a ? <T v="tiny">{a.kind === 'card' ? 'Card' : a.name}{a.mask ? ` ••${a.mask}` : ''}</T> : null}
+            </View>
+          </View>
+          <T v="body" style={{ fontWeight: '700', color: t.amount > 0 ? '#4FAE82' : C.ink }}>{t.amount > 0 ? '+' : ''}{fmtMoney(t.amount)}</T>
+        </Pressable>
+      </View>
+    );
+  };
   let lastDate = '';
+  const rowHead = (t: { date: string }) => {
+    const head = t.date !== lastDate;
+    lastDate = t.date;
+    return head ? <T v="tiny" style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4, fontWeight: '800' }}>{t.date}</T> : null;
+  };
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 110 }}>
       <T v="title">Notebook 📒</T>
@@ -107,30 +157,35 @@ export default function Notebook() {
       </Card>
 
       <Card style={{ backgroundColor: '#FFFDF4', gap: 0, padding: 0, overflow: 'hidden' }}>
-        <View style={{ padding: 14 }}>
+        <View style={{ padding: 14, gap: 8 }}>
           <Segmented options={[{ value: 'posted', label: 'Transactions' }, { value: 'pending', label: `Pending${pendingAll.length ? ` (${pendingAll.length})` : ''}` }]} value={tab} onChange={setTab} />
-          <T v="tiny" style={{ marginTop: 8 }}>{tab === 'pending' ? 'Waiting for your bank to finish posting these. They move to Transactions on their own.' : 'Tap one to change its category'}</T>
+          {tab === 'posted' && kindOptions.length > 1 ? <Segmented options={kindOptions} value={kind} onChange={setKind} /> : null}
+          <T v="tiny">{tab === 'pending' ? 'Waiting for your bank to finish posting these. They move to Transactions on their own.' : 'Newest first. Tap one to change its category.'}</T>
         </View>
-        {list.length === 0 ? <T v="small" style={{ padding: 14, paddingTop: 0 }}>{tab === 'pending' ? 'Nothing pending right now.' : 'Nothing here. Connect your bank or import a CSV from settings.'}</T> : null}
-        {list.map((t) => {
-          const head = t.date !== lastDate;
-          lastDate = t.date;
-          return (
-            <View key={t.id}>
-              {head ? <T v="tiny" style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4, fontWeight: '800' }}>{t.date}</T> : null}
-              <Pressable onPress={() => setPick(t.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#F1EBD8' }}>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <T v="body" numberOfLines={1}>{t.description}</T>
-                  <View style={{ flexDirection: 'row' }}>
-                    <Chip label={t.category} color={colorOf(t.category)} />
-                  </View>
-                </View>
-                <T v="body" style={{ fontWeight: '700', color: t.amount > 0 ? '#4FAE82' : C.ink }}>{t.amount > 0 ? '+' : ''}{fmtMoney(t.amount)}</T>
-              </Pressable>
-            </View>
-          );
-        })}
+        {tab === 'posted' && shown.length === 0 ? <T v="small" style={{ padding: 14, paddingTop: 0 }}>Nothing here. Connect your bank or import a CSV from settings.</T> : null}
+        {tab === 'posted' ? shown.map((t) => rowFor(t, true)) : null}
       </Card>
+
+      {tab === 'pending' && pendingAll.length === 0 ? (
+        <Card style={{ backgroundColor: '#FFFDF4' }}>
+          <T v="small">Nothing pending right now.</T>
+        </Card>
+      ) : null}
+      {tab === 'pending'
+        ? pendingGroups.map((g) => (
+            <Card key={g.key} style={{ backgroundColor: '#FFFDF4', gap: 0, padding: 0, overflow: 'hidden' }}>
+              <View style={{ padding: 14, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Chip label={g.label} color={KIND_COLOR[g.kind]} />
+                <T v="tiny" style={{ flex: 1 }}>{g.sub}</T>
+                <T v="small" style={{ fontWeight: '700' }}>{fmtMoney(g.total)}</T>
+              </View>
+              {(() => {
+                lastDate = '';
+                return g.items.map((t) => rowFor(t, false));
+              })()}
+            </Card>
+          ))
+        : null}
 
       <Sheet visible={picked !== undefined} onClose={() => setPick(null)} title="Pick a category">
         {picked ? <T v="small">{picked.description} · {fmtMoney(picked.amount)}</T> : null}
