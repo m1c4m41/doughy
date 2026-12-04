@@ -131,8 +131,11 @@ function Mover({ cfg, children }: { cfg: MoveCfg; children: ReactNode }) {
     const pick = (W: number, H: number) => {
       const lo = cfg.top * H;
       const hi = Math.max(lo, cfg.bottom * H - cfg.h);
-      s.ty = rand(lo, hi);
-      s.tx = cfg.vertical ? Math.min(W - cfg.w, Math.max(0, s.x + rand(-60, 60))) : rand(0, W - cfg.w);
+      for (let n = 0; n < 8; n++) {
+        s.ty = rand(lo, hi);
+        s.tx = cfg.vertical ? Math.min(W - cfg.w, Math.max(0, s.x + rand(-60, 60))) : rand(0, W - cfg.w);
+        if (Math.hypot(s.tx - s.x, s.ty - s.y) > 90) break; // a real trip, not a little dither
+      }
     };
     pick(W, H);
     if (cfg.shuffleDepth) el.style.zIndex = Math.random() < 0.5 ? '3' : '7'; // the otter is at 5
@@ -157,26 +160,26 @@ function Mover({ cfg, children }: { cfg: MoveCfg; children: ReactNode }) {
         s.want = s.dash ? rand(...cfg.dash) : rand(...cfg.slow);
       }
       // speeding up is sudden, slowing down is gradual
-      s.speed += (s.want - s.speed) * Math.min(1, dt * (s.want > s.speed ? 7 : 1.4));
+      s.speed += (s.want - s.speed) * Math.min(1, dt * (s.want > s.speed ? 4 : 1.2));
       let dx = s.tx - s.x;
       let dy = s.ty - s.y;
       const d = Math.hypot(dx, dy);
-      if (d < 14) pick(W, H);
+      if (d < 30) pick(W, H);
       else {
         dx /= d;
         dy /= d;
       }
-      const k = Math.min(1, dt * 2.5);
+      const k = Math.min(1, dt * 1.1); // steer gently so turns are wide and smooth
       s.vx += (dx * s.speed - s.vx) * k;
       s.vy += (dy * s.speed * (cfg.vertical ? 1.2 : 0.8) - s.vy) * k;
       s.x = Math.min(W - cfg.w, Math.max(0, s.x + s.vx * dt));
       s.y = Math.min(Math.max(cfg.top * H, cfg.bottom * H - cfg.h), Math.max(cfg.top * H, s.y + s.vy * dt));
-      if (Math.abs(s.vx) > 4) s.face += ((s.vx > 0 ? 1 : -1) - s.face) * Math.min(1, dt * 8); // turns around quickly
-      const wob = Math.sin(s.t * (5 + s.speed * 0.12) + s.phase) * Math.min(4, 1 + s.speed * 0.04);
+      if (Math.abs(s.vx) > 6) s.face += ((s.vx > 0 ? 1 : -1) - s.face) * Math.min(1, dt * 5);
+      const wob = Math.sin(s.t * 1.3 + s.phase) * 1.2; // a slow, barely-there sway
       const tilt = cfg.pitch ? Math.max(-1, Math.min(1, Math.atan2(s.vy, Math.max(24, Math.abs(s.vx))) / 0.5)) * cfg.pitch : 0;
-      s.rot += (tilt * (s.face >= 0 ? 1 : -1) - s.rot) * Math.min(1, dt * 4);
-      const bob = Math.sin(s.t * 1.7 + s.phase) * cfg.bob;
-      el.style.transform = `translate(${s.x.toFixed(1)}px, ${(s.y + bob).toFixed(1)}px) rotate(${(s.rot + (cfg.pitch ? wob : 0)).toFixed(2)}deg) scaleX(${(s.face * cfg.faces).toFixed(3)})`;
+      s.rot += (tilt * s.face - s.rot) * Math.min(1, dt * 2); // follows the turn smoothly, easing to level mid-turn
+      const bob = Math.sin(s.t * 0.9 + s.phase) * cfg.bob;
+      el.style.transform = `translate(${s.x.toFixed(2)}px, ${(s.y + bob).toFixed(2)}px) rotate(${(s.rot + (cfg.pitch ? wob : 0)).toFixed(2)}deg) scaleX(${(s.face * cfg.faces).toFixed(3)})`;
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -207,7 +210,7 @@ export function Swimmers() {
           top: 0.06,
           bottom: 0.74,
           faces: f.faces ?? 1,
-          bob: jelly ? 6 : 3,
+          bob: jelly ? 5 : 2,
           pitch: jelly ? 0 : f.id === 'f-seahorse' ? 6 : 16,
           vertical: jelly || f.id === 'f-seahorse',
           shuffleDepth: true,
@@ -235,8 +238,8 @@ export function SwimmingOtter({ size, children }: { size: number; children: Reac
     top: 0.04,
     bottom: 0.8,
     faces: 1,
-    bob: 5,
-    pitch: 9,
+    bob: 0,
+    pitch: 5,
     start: (W, H) => [(W - size) / 2, ((298 - 74) / SCENE_H) * H],
   };
   if (Platform.OS !== 'web') return <>{children}</>;
