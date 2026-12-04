@@ -6,9 +6,9 @@ import { DecorIcon, Otter, Pearl, SCENE_H, SCENE_W, SceneBackdrop, Shell, decorB
 import { Ambient, Floaty } from './Ambient';
 import DecorSheet from './Decor';
 import { lostMessage, notify } from './ui';
-import { adjustPouch, allocateToEnvelope, contributeToGoal, movePlacedItem, placeDecorItem, removePlacedItem, reserveForWhale, useData } from './db';
+import { addCash, adjustPouch, allocateToEnvelope, contributeToGoal, movePlacedItem, placeDecorItem, removePlacedItem, reserveForWhale, useData } from './db';
 import { Bar, Btn, Card, EmojiBadge, ErrorText, Field, Sheet, T, parseMoney } from './kit';
-import { bagCount, billReserved, clampSpot, daysBetween, envelopeBalance, fmtMoney, goalPlan, goalSaved, pearlsAvailable, pouch, todayStr, upcomingVisits } from './logic';
+import { bagCount, billReserved, clampSpot, daysBetween, envelopeBalance, fmtMoney, goalPlan, goalSaved, calc, pearlsAvailable, pouch, todayStr, upcomingVisits } from './logic';
 import { C } from './theme';
 import { MAX_PLACED } from './types';
 import { DECOR } from './art';
@@ -116,6 +116,8 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
   const [err, setErr] = useState('');
   const [fix, setFix] = useState(false);
   const [fixAmt, setFixAmt] = useState('');
+  const [cash, setCash] = useState(false);
+  const [line, setLine] = useState('');
   const today = todayStr();
   const free = pouch(data);
   const upcoming = upcomingVisits(data, today, 21).slice(0, 4);
@@ -185,6 +187,7 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
           <T v="big" style={{ fontSize: 28 }}>{fmtMoney(free)}</T>
           <T v="small">shells in {data.otterName}'s pouch · 1 shell = $1</T>
         </View>
+        <Btn small tone="mint" label="+ Cash" onPress={() => { setErr(''); setLine(''); setCash(true); }} />
         <Btn small tone="soft" label="Edit" onPress={() => { setErr(''); setFixAmt(String(free)); setFix(true); }} />
         <Btn small label="Hand out" disabled={data.envelopes.length + data.bills.length + data.goals.length === 0} onPress={() => { setErr(''); setHandOut(true); }} />
       </Card>
@@ -264,6 +267,41 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
       </Card>
 
       <DecorSheet visible={shop} onClose={() => setShop(false)} onEdit={() => { setShop(false); setEditing(true); }} />
+      <Sheet visible={cash} onClose={() => setCash(false)} title="Add cash to the pouch">
+        <T v="small">Cash that never touched the bank. Use the keys to work out the total, then add it.</T>
+        <Card tint="#FFF9E3">
+          <T v="tiny" style={{ minHeight: 16 }}>{line ? (calc(line) === null ? 'keep typing…' : `= ${fmtMoney(calc(line) as number)}`) : ' '}</T>
+          <T v="big" style={{ fontSize: 28 }}>{line || '0'}</T>
+        </Card>
+        {[['7', '8', '9', '÷'], ['4', '5', '6', '×'], ['1', '2', '3', '-'], ['.', '0', '⌫', '+']].map((row) => (
+          <View key={row.join('')} style={{ flexDirection: 'row', gap: 8 }}>
+            {row.map((k) => (
+              <Pressable
+                key={k}
+                accessibilityRole="button"
+                accessibilityLabel={k === '⌫' ? 'Delete' : k}
+                onPress={() => setLine((l) => (k === '⌫' ? l.slice(0, -1) : (l + k).slice(0, 40)))}
+                style={{ flex: 1, paddingVertical: 14, borderRadius: 14, alignItems: 'center', backgroundColor: /\d|\./.test(k) ? '#FFFFFF' : '#E9F2FB', borderWidth: 1, borderColor: '#D9E6F2' }}
+              >
+                <T v="h2">{k}</T>
+              </Pressable>
+            ))}
+          </View>
+        ))}
+        <ErrorText>{err}</ErrorText>
+        <Btn
+          label={calc(line) !== null && (calc(line) as number) > 0 ? `Add ${fmtMoney(calc(line) as number)}` : 'Add to pouch'}
+          onPress={() => {
+            const n = calc(line);
+            if (n === null) return setErr('That sum does not add up yet.');
+            const r = addCash(n);
+            if (!r.ok) return setErr(r.error);
+            setCash(false);
+            setLine('');
+          }}
+        />
+        <Btn tone="soft" label="Clear" onPress={() => setLine('')} />
+      </Sheet>
       <Sheet visible={fix} onClose={() => setFix(false)} title="Fix the pouch">
         <T v="small">Type how many shells should be in the pouch right now. It changes only the pouch, not your envelopes or goals.</T>
         <Field label="Shells in pouch" value={fixAmt} onChangeText={setFixAmt} keyboardType="decimal-pad" />

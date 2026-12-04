@@ -61,7 +61,7 @@ export default function Onboarding() {
               <>
                 <Segmented options={FREQ} value={freq} onChange={setFreq} />
                 <DateField label="Next payday" value={date} onChange={setDate} min={todayStr()} />
-                <T v="tiny">{name || 'Your otter'} will come home from work on each payday with the shells.</T>
+                <T v="tiny">{name || 'Your otter'} comes home from work around each payday. This is just an estimate; real deposits from your bank are what fill the pouch.</T>
               </>
             ) : null}
             <ErrorText>{err}</ErrorText>

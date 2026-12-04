@@ -57,7 +57,8 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
     <Sheet visible={visible} onClose={onClose} title="Settings">
       <T v="h2">Your otter</T>
       <Field label="Name" value={name} onChangeText={setName} maxLength={20} />
-      <T v="h2">Paycheck</T>
+      <T v="h2">Paycheck (estimate)</T>
+      <T v="tiny">Only a guess for planning. Shells come from real deposits from your bank, or cash you add on the home screen.</T>
       <Field label="Amount per payday ($), blank for none" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
       <Segmented options={FREQ} value={freq} onChange={setFreq} />
       <DateField label="Next payday" value={date} onChange={setDate} />

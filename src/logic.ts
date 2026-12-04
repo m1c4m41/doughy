@@ -150,22 +150,24 @@ export function processDue(data: AppData, today: string): DueResult {
   const ledger = data.ledger.slice();
   let incomeTotal = 0;
   let incomeCount = 0;
+  let moved = false;
   const visits: Visit[] = [];
 
   let income = data.income;
   if (income) {
     let next = income.nextDate;
     for (let guard = 0; next <= today && guard < 500; guard++) {
-      ledger.push({ id: `inc-${next}-${ledger.length}`, date: next, kind: 'income', amount: income.amount, note: income.name });
-      incomeTotal += income.amount;
-      incomeCount++;
+      // the schedule is only an estimate of the next payday: real deposits reach the pouch from the bank sync
       next = advance(income.frequency, next, income.anchor);
     }
-    if (next !== income.nextDate) income = { ...income, nextDate: next };
+    if (next !== income.nextDate) {
+      income = { ...income, nextDate: next };
+      moved = true;
+    }
   }
 
   let bonus = 0;
-  let changed = incomeCount > 0;
+  let changed = moved;
   const bills = data.bills.map((b) => {
     let next = b.nextDate;
     let reserve = billReserved(data, b.id);
@@ -520,4 +522,48 @@ export function fmtMoney(n: number): string {
   const whole = Math.abs(n - Math.round(n)) < EPS;
   const s = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
   return `${n < -EPS ? '-' : ''}$${s}`;
+}
+
+/** Works out a calculator line like "20+4.5×2" (also * and /); null when it makes no sense. */
+export function calc(expr: string): number | null {
+  const tokens = expr.replace(/\s+/g, '').replace(/\*/g, '×').replace(/\//g, '÷').match(/\d*\.?\d+|\d+\.|[+\-×÷]/g);
+  if (!tokens || tokens.join('') !== expr.replace(/\s+/g, '').replace(/\*/g, '×').replace(/\//g, '÷')) return null;
+  const terms: number[] = [];
+  let sign = 1;
+  let cur: number | null = null;
+  let op = '';
+  const flush = () => {
+    if (cur === null) return false;
+    terms.push(sign * cur);
+    cur = null;
+    return true;
+  };
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (/^[\d.]/.test(t)) {
+      const n = parseFloat(t);
+      if (cur === null) cur = n;
+      else if (op === '×') cur *= n;
+      else if (op === '÷') {
+        if (n === 0) return null;
+        cur /= n;
+      } else return null;
+      op = '';
+    } else if (t === '×' || t === '÷') {
+      if (cur === null || op) return null;
+      op = t;
+    } else {
+      if (op) return null;
+      if (cur === null) {
+        if (t === '-' && (i === 0 || terms.length === 0 && i === 0)) sign = -1;
+        else return null;
+        continue;
+      }
+      flush();
+      sign = t === '-' ? -1 : 1;
+    }
+  }
+  if (op || !flush()) return null;
+  const total = round2(terms.reduce((a, b) => a + b, 0));
+  return Number.isFinite(total) ? total + 0 : null;
 }

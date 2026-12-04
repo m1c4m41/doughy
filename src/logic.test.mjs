@@ -29,24 +29,25 @@ test('dates: daysBetween and shiftMonth', () => {
   assert.equal(L.shiftMonth('2026-12', 1), '2027-01');
 });
 
-test('income: pays every missed paycheck exactly once', () => {
+test('income: the paycheck schedule only moves forward, shells come from real deposits', () => {
   const d = { ...base(), income: { name: 'Job', amount: 1000, frequency: 'biweekly', nextDate: '2026-12-01', anchor: '2026-12-01' } };
-  const r = L.processDue(d, '2026-12-30'); // Dec 1, 15, 29
-  assert.equal(r.incomeCount, 3);
-  assert.equal(r.incomeTotal, 3000);
-  assert.equal(L.pouch(r.data), 3000);
+  const r = L.processDue(d, '2026-12-30'); // Dec 1, 15, 29 pass
+  assert.equal(r.incomeCount, 0);
+  assert.equal(L.pouch(r.data), 0, 'an estimate never adds shells');
   assert.equal(r.data.income.nextDate, '2027-01-12');
-  const again = L.processDue(r.data, '2026-12-30');
-  assert.equal(again.incomeCount, 0);
-  assert.equal(L.pouch(again.data), 3000, 'second open pays nothing more');
-  assert.equal(again.data, r.data, 'untouched data is returned as is');
+  assert.equal(L.processDue(r.data, '2026-12-30').data, r.data, 'untouched data is returned as is');
+  assert.equal(L.processDue({ ...d, income: { ...d.income, nextDate: '2026-12-20' } }, '2026-12-19').data.income.nextDate, '2026-12-20');
 });
 
-test('income: a future payday pays nothing yet', () => {
-  const d = { ...base(), income: { name: 'Job', amount: 500, frequency: 'monthly', nextDate: '2026-12-20', anchor: '2026-12-20' } };
-  const r = L.processDue(d, '2026-12-19');
-  assert.equal(r.incomeCount, 0);
-  assert.equal(L.processDue(d, '2026-12-20').incomeCount, 1, 'payday itself pays');
+test('calc: calculator lines', () => {
+  assert.equal(L.calc('20+4.5×2'), 29);
+  assert.equal(L.calc('100/4-5'), 20);
+  assert.equal(L.calc('-5+10'), 5);
+  assert.equal(L.calc('12.50'), 12.5);
+  assert.equal(L.calc('5+'), null);
+  assert.equal(L.calc('4÷0'), null);
+  assert.equal(L.calc('abc'), null);
+  assert.equal(L.calc('1/3*3'), 1);
 });
 
 test('whale: collects due bills, can leave the pouch short, never repeats', () => {

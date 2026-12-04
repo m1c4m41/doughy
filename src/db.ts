@@ -322,6 +322,13 @@ export function removeGoal(id: string) {
 
 // ---------- decorations ----------
 
+/** Cash you got outside the bank goes straight into the pouch. */
+export function addCash(amount: number, note = 'Cash'): Ok {
+  if (!(amount > 0)) return { ok: false, error: 'Enter how much cash came in.' };
+  set({ ...data, ledger: [...data.ledger, { id: uid('cash'), date: today(), kind: 'income', amount: L.round2(amount), note: note.trim() || 'Cash' }] });
+  return { ok: true };
+}
+
 export const adjustPouch = (target: number): Ok => apply(L.setPouch(data, target, today()));
 export const reserveForWhale = (id: string, amount: number): Ok => apply(L.reserveForBill(data, id, amount, today()));
 export const buyDecorItem = (id: string, cost: number): Ok => apply(L.buyDecor(data, id, cost));
@@ -401,7 +408,16 @@ export async function applySync(upserts: SyncTxn[], removedIds: string[], announ
   const gone = new Set(removedIds);
   const kept = txns.filter((t) => !(t.plaidId && gone.has(t.plaidId)));
   const before = data;
-  set({ ...data, txns: kept, nextId, accounts: { ...data.accounts, ...accounts } });
+  // money in goes straight to the pouch: posted deposits from the last 30 days, once each (own-account transfers excluded)
+  const depositCutoff = L.addDays(L.todayStr(), -30);
+  const keptIds = new Set(kept.map((t) => t.plaidId).filter(Boolean));
+  const ledger = data.ledger.filter((e) => !(e.id.startsWith('bank-') && !keptIds.has(e.ref)));
+  const have = new Set(ledger.map((e) => e.id));
+  for (const t of kept) {
+    if (!t.plaidId || t.pending || t.amount <= 0 || t.category === 'Transfer' || t.date < depositCutoff || have.has(`bank-${t.plaidId}`)) continue;
+    ledger.push({ id: `bank-${t.plaidId}`, date: t.date, kind: 'income', ref: t.plaidId, amount: L.round2(t.amount), note: t.description });
+  }
+  set({ ...data, txns: kept, nextId, ledger, accounts: { ...data.accounts, ...accounts } });
   // only recent spending, and never on the very first sync (that would announce months of history)
   const cutoff = L.addDays(L.todayStr(), -7);
   const recent = fresh.filter((u) => u.date >= cutoff);
