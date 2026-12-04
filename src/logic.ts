@@ -91,7 +91,7 @@ export function envelopeSpent(data: AppData, env: Envelope, month?: string): num
 }
 
 export function envelopeBalance(data: AppData, env: Envelope): number {
-  return round2(envelopeAllocated(data, env.id) - envelopeSpent(data, env));
+  return round2(envelopeAllocated(data, env.id) - envelopeSpent(data, env)) + 0;
 }
 
 /** Shells set aside for a bill so the whale's visit does not catch the pouch short. */
@@ -104,7 +104,7 @@ export function goalSaved(data: AppData, id: string): number {
 }
 
 export const pearlsEarned = (data: AppData) => Math.floor(data.contributedTotal / SHELLS_PER_PEARL + EPS) + data.bonusPearls + thriftTotal(data);
-export const pearlsAvailable = (data: AppData) => pearlsEarned(data) - data.pearlsSpent;
+export const pearlsAvailable = (data: AppData) => Math.max(0, pearlsEarned(data) - data.pearlsSpent);
 
 // ---------- income and whale visits ----------
 
@@ -271,10 +271,13 @@ export function contribute(data: AppData, goalId: string, amount: number, today:
   const goal = data.goals.find((g) => g.id === goalId);
   if (!goal) return { ok: false, error: 'That goal is gone.' };
   amount = round2(amount);
-  if (!(amount > EPS)) return { ok: false, error: 'Enter an amount.' };
+  if (!(Math.abs(amount) > EPS)) return { ok: false, error: 'Enter an amount.' };
   if (amount > pouch(data) + EPS) return { ok: false, error: 'Not enough shells in the pouch.' };
+  if (amount < 0 && -amount > goalSaved(data, goalId) + EPS) return { ok: false, error: "That's more than is saved in this goal." };
   const entry = { id: newId('goal', data), date: today, kind: 'goal' as const, ref: goalId, amount: -amount, note: goal.name };
-  let next: AppData = { ...data, ledger: [...data.ledger, entry], contributedTotal: round2(data.contributedTotal + amount) };
+  // taking shells back also takes back the pearls they earned, so saving and unsaving can't farm pearls
+  let next: AppData = { ...data, ledger: [...data.ledger, entry], contributedTotal: Math.max(0, round2(data.contributedTotal + amount)) };
+  if (amount < 0) return { ok: true, data: next, extra: { completed: false } };
   let completed = false;
   if (!goal.bonusPaid && goalSaved(next, goalId) + EPS >= goal.target) {
     completed = true;
@@ -303,6 +306,40 @@ export function reserveForBill(data: AppData, billId: string, amount: number, to
     next = { ...next, bonusPearls: next.bonusPearls + BILL_BONUS_PEARLS, bills: next.bills.map((b) => (b.id === billId ? { ...b, bonusFor: b.nextDate } : b)) };
   }
   return { ok: true, data: next, extra: { filled } };
+}
+
+/** Pearl bonus for any bill that is fully set aside for its coming visit (once per visit). */
+export function awardFilledBills(data: AppData): AppData {
+  const due = data.bills.filter((b) => b.bonusFor !== b.nextDate && billReserved(data, b.id) + EPS >= b.amount);
+  if (!due.length) return data;
+  const ids = new Set(due.map((b) => b.id));
+  return { ...data, bonusPearls: data.bonusPearls + BILL_BONUS_PEARLS * due.length, bills: data.bills.map((b) => (ids.has(b.id) ? { ...b, bonusFor: b.nextDate } : b)) };
+}
+
+/** An envelope that went below zero borrows from the others (fullest first) so you can see what is really left. */
+export function coverOverspends(data: AppData, today: string): AppData {
+  let next = data;
+  for (const over of data.envelopes) {
+    let need = -envelopeBalance(next, over);
+    if (!(need > EPS)) continue;
+    const donors = next.envelopes.filter((e) => e.id !== over.id && envelopeBalance(next, e) > EPS).sort((a, b) => envelopeBalance(next, b) - envelopeBalance(next, a));
+    for (const d of donors) {
+      if (!(need > EPS)) break;
+      const take = round2(Math.min(need, envelopeBalance(next, d)));
+      if (!(take > EPS)) continue;
+      const base = next.ledger.length;
+      next = {
+        ...next,
+        ledger: [
+          ...next.ledger,
+          { id: `cov-${over.id}-${d.id}-${base}`, date: today, kind: 'envelope' as const, ref: d.id, amount: take, note: `${d.name} covered ${over.name}` },
+          { id: `cov-${d.id}-${over.id}-${base + 1}`, date: today, kind: 'envelope' as const, ref: over.id, amount: -take, note: `${over.name} covered by ${d.name}` },
+        ],
+      };
+      need = round2(need - take);
+    }
+  }
+  return next;
 }
 
 /** Deleting a bill gives its set-aside shells back to the pouch. */

@@ -120,8 +120,8 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
   const free = pouch(data);
   const upcoming = upcomingVisits(data, today, 21).slice(0, 4);
 
-  const give = () => {
-    const n = parseMoney(amt);
+  const give = (sign: 1 | -1 = 1) => {
+    const n = sign * parseMoney(amt);
     const key = envId || (data.envelopes[0] ? `e:${data.envelopes[0].id}` : data.bills[0] ? `b:${data.bills[0].id}` : data.goals[0] ? `g:${data.goals[0].id}` : '');
     if (!key) return setErr('Make an envelope, bill or goal first.');
     const id = key.slice(2);
@@ -185,7 +185,7 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
           <T v="small">shells in {data.otterName}'s pouch · 1 shell = $1</T>
         </View>
         <Btn small tone="soft" label="Edit" onPress={() => { setErr(''); setFixAmt(String(free)); setFix(true); }} />
-        <Btn small label="Hand out" disabled={data.envelopes.length + data.bills.length + data.goals.length === 0 || free <= 0} onPress={() => { setErr(''); setHandOut(true); }} />
+        <Btn small label="Hand out" disabled={data.envelopes.length + data.bills.length + data.goals.length === 0} onPress={() => { setErr(''); setHandOut(true); }} />
       </Card>
 
       <Card>
@@ -270,7 +270,7 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
         <Btn label="Save" onPress={() => { const r = adjustPouch(parseMoney(fixAmt)); if (!r.ok) return setErr(r.error); setFix(false); }} />
       </Sheet>
       <Sheet visible={handOut} onClose={() => setHandOut(false)} title="Hand out shells">
-        <T v="small">Pouch: {fmtMoney(free)}. Choose where the shells go.</T>
+        <T v="small">Pouch: {fmtMoney(free)}. Choose where the shells go, or take shells back to the pouch.</T>
         {(() => {
           const first = data.envelopes[0] ? `e:${data.envelopes[0].id}` : data.bills[0] ? `b:${data.bills[0].id}` : data.goals[0] ? `g:${data.goals[0].id}` : '';
           const cur = envId || first;
@@ -297,7 +297,8 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
         })()}
         <Field label="Shells" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="25" />
         <ErrorText>{err}</ErrorText>
-        <Btn label="Give shells" onPress={give} />
+        <Btn label="Give shells" onPress={() => give(1)} />
+        <Btn label="Take back to pouch" tone="soft" onPress={() => give(-1)} />
       </Sheet>
     </ScrollView>
   );

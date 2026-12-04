@@ -43,9 +43,9 @@ export default function Goals() {
     if (!r.ok) return setErr(r.error);
     setEdit(null);
   };
-  const contribute = () => {
+  const contribute = (sign: 1 | -1 = 1) => {
     if (!put) return;
-    const r = contributeToGoal(put, parseMoney(amt));
+    const r = contributeToGoal(put, sign * parseMoney(amt));
     if (!r.ok) return setErr(r.error);
     setPut(null);
     setAmt('');
@@ -119,7 +119,9 @@ export default function Goals() {
         </View>
         <Field label="Shells to save" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="50" />
         <ErrorText>{err}</ErrorText>
-        <Btn label="Save these shells" onPress={contribute} />
+        <Btn label="Save these shells" onPress={() => contribute(1)} />
+        <Btn label="Take back to pouch" tone="soft" onPress={() => contribute(-1)} />
+        <T v="tiny">Taking shells back also takes back the pearls they earned.</T>
       </Sheet>
       <DecorSheet visible={shop} onClose={() => setShop(false)} />
     </ScrollView>

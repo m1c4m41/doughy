@@ -149,6 +149,7 @@ const listeners = new Set<() => void>();
 
 function set(next: AppData) {
   if (next === data) return;
+  next = L.awardFilledBills(L.coverOverspends(next, L.todayStr()));
   data = next;
   try {
     storage?.setItem(KEY, JSON.stringify(data));

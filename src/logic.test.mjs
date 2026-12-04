@@ -296,3 +296,16 @@ test('filling a whale bill pays a one-time pearl bonus per visit', async () => {
   assert.equal(r.extra.filled, false);
   assert.equal(r.data.bonusPearls, L.BILL_BONUS_PEARLS);
 });
+
+test('overspent envelope borrows from the fullest others; goal take-back returns shells and pearls', async () => {
+  const L = await import('./logic.ts');
+  const env = (id, name) => ({ id, name, emoji: 'x', color: '#fff', createdOn: '2026-01-01' });
+  let d = { ledger: [{ id: 'i', date: '2026-01-01', kind: 'income', amount: 100 }, { id: 'a', date: '2026-01-01', kind: 'envelope', ref: 'e1', amount: -30 }, { id: 'b', date: '2026-01-01', kind: 'envelope', ref: 'e2', amount: -20 }, { id: 'c', date: '2026-01-01', kind: 'envelope', ref: 'e3', amount: -10 }],
+    envelopes: [env('e1', 'A'), env('e2', 'B'), env('e3', 'C')], bills: [], goals: [], txns: [{ id: 't', date: '2026-01-02', amount: -45, category: 'C' }], bonusPearls: 0, contributedTotal: 0 };
+  const pouch0 = L.pouch(d);
+  const r = L.coverOverspends(d, '2026-01-02');
+  const bal = Object.fromEntries(r.envelopes.map((e) => [e.name, L.envelopeBalance(r, e)]));
+  assert.deepEqual(bal, { A: 0, B: 15, C: 0 });
+  assert.equal(L.pouch(r), pouch0);
+  assert.equal(L.coverOverspends(r, '2026-01-02'), r);
+});
