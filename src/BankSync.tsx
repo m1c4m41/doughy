@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { getData } from './db';
 import { connectBank, getConfig, linkedCount, saveConfig, lastSyncInfo, syncAll, testConnection } from './plaid';
 
 export default function BankSync({ onChanged }: { onChanged: () => void }) {
@@ -68,6 +69,18 @@ export default function BankSync({ onChanged }: { onChanged: () => void }) {
         <Text style={styles.buttonText}>Sync now</Text>
       </Pressable>
       {status ? <Text style={styles.muted}>{status}</Text> : null}
+      {(() => {
+        const bank = getData().txns.filter((t) => t.plaidId);
+        if (!linked || !bank.length) return null;
+        const newest = bank.reduce((m, t) => (t.date > m ? t.date : m), '');
+        const pending = bank.filter((t) => t.pending).length;
+        const deposits = bank.filter((t) => t.amount > 0).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+        return (
+          <Text style={styles.muted}>
+            From your bank: {bank.length} transactions, newest dated {newest}, {pending} pending.{deposits ? ` Latest deposit: ${deposits.date}.` : ' No deposits yet.'}
+          </Text>
+        );
+      })()}
       {(() => {
         const l = lastSyncInfo();
         return linked && l ? <Text style={styles.muted}>Last sync {new Date(l.at).toLocaleString()}: {l.msg}. It also syncs by itself when you open the app.</Text> : null;
