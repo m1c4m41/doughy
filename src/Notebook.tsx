@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 import { setCategory, useData } from './db';
-import { Bar, Btn, Card, Chip, Sheet, T } from './kit';
+import { Bar, Btn, Card, Chip, Segmented, Sheet, T } from './kit';
 import { THRIFT_LIMIT, THRIFT_PEARLS, distribution, fmtMoney, monthOf, shiftMonth, thriftStatus, todayStr } from './logic';
 import { C } from './theme';
 import { SPECIAL_CATEGORIES } from './types';
@@ -42,6 +42,7 @@ export default function Notebook() {
   const data = useData();
   const [month, setMonth] = useState(monthOf(todayStr()));
   const [pick, setPick] = useState<number | null>(null);
+  const [tab, setTab] = useState<'posted' | 'pending'>('posted');
 
   const colorOf = useMemo(() => {
     const m = new Map<string, string>();
@@ -52,7 +53,9 @@ export default function Notebook() {
   const { slices, total } = distribution(data.txns, month);
   const th = thriftStatus(data, month);
   const isNow = month === monthOf(todayStr());
-  const list = data.txns.filter((t) => monthOf(t.date) === month).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
+  const byNewest = (a: { date: string; id: number }, b: { date: string; id: number }) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id);
+  const pendingAll = data.txns.filter((t) => t.pending).sort(byNewest);
+  const list = tab === 'pending' ? pendingAll : data.txns.filter((t) => !t.pending && monthOf(t.date) === month).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
   const cats = [...data.envelopes.map((e) => e.name), ...SPECIAL_CATEGORIES];
   const picked = data.txns.find((t) => t.id === pick);
 
@@ -105,10 +108,10 @@ export default function Notebook() {
 
       <Card style={{ backgroundColor: '#FFFDF4', gap: 0, padding: 0, overflow: 'hidden' }}>
         <View style={{ padding: 14 }}>
-          <T v="h2">Transactions</T>
-          <T v="tiny">Tap one to change its category</T>
+          <Segmented options={[{ value: 'posted', label: 'Transactions' }, { value: 'pending', label: `Pending${pendingAll.length ? ` (${pendingAll.length})` : ''}` }]} value={tab} onChange={setTab} />
+          <T v="tiny" style={{ marginTop: 8 }}>{tab === 'pending' ? 'Waiting for your bank to finish posting these. They move to Transactions on their own.' : 'Tap one to change its category'}</T>
         </View>
-        {list.length === 0 ? <T v="small" style={{ padding: 14, paddingTop: 0 }}>Nothing here. Connect your bank or import a CSV from settings.</T> : null}
+        {list.length === 0 ? <T v="small" style={{ padding: 14, paddingTop: 0 }}>{tab === 'pending' ? 'Nothing pending right now.' : 'Nothing here. Connect your bank or import a CSV from settings.'}</T> : null}
         {list.map((t) => {
           const head = t.date !== lastDate;
           lastDate = t.date;
@@ -117,7 +120,7 @@ export default function Notebook() {
               {head ? <T v="tiny" style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4, fontWeight: '800' }}>{t.date}</T> : null}
               <Pressable onPress={() => setPick(t.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#F1EBD8' }}>
                 <View style={{ flex: 1, gap: 3 }}>
-                  <T v="body" numberOfLines={1}>{t.description}{t.pending ? ' · pending' : ''}</T>
+                  <T v="body" numberOfLines={1}>{t.description}</T>
                   <View style={{ flexDirection: 'row' }}>
                     <Chip label={t.category} color={colorOf(t.category)} />
                   </View>
