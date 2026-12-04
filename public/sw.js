@@ -1,6 +1,6 @@
 // Minimal offline cache: serve cached files first, refresh them in the background.
 // Only same-origin GET requests are cached, so nothing about your bank or data is stored here.
-const CACHE = 'doughy-shell-v3';
+const CACHE = 'doughy-shell-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./'])));
@@ -22,7 +22,8 @@ self.addEventListener('fetch', (event) => {
   // The page itself always comes from the network first, so a new version shows up on the next open.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      // no-store skips the browser's own 10-minute copy of the page, so a new version is seen right away
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
           return res;

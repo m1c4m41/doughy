@@ -14,6 +14,7 @@ import Whale from './src/Whale';
 import { getData, processToday, useData } from './src/db';
 import { T } from './src/kit';
 import { dismissToast, notify, useToasts } from './src/ui';
+import { reloadIfNewVersion } from './src/update';
 import { autoSync, resumeOAuth, returningFromBank } from './src/plaid';
 import { C } from './src/theme';
 
@@ -66,6 +67,7 @@ export default function App() {
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') reloadIfNewVersion();
       if (s === 'active' && unlocked) autoSync();
       if (s === 'active' && unlocked && lastRun.current !== new Date().toDateString()) runDue();
     });
