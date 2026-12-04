@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Shell } from './art';
-import { addEnvelope, allocateToEnvelope, removeEnvelope, updateEnvelope, useData } from './db';
-import { Bar, Btn, Card, ColorPicker, EmojiBadge, EmojiPicker, ErrorText, Field, Sheet, T, parseMoney } from './kit';
+import { addEnvelope, allocateToEnvelope, removeEnvelope, setEnvelopeLink, updateEnvelope, useData } from './db';
+import { Bar, Btn, Card, Chip, ColorPicker, EmojiBadge, EmojiPicker, ErrorText, Field, Sheet, T, parseMoney } from './kit';
 import { envelopeAllocated, envelopeBalance, envelopeSpent, fmtMoney, monthOf, pouch, todayStr } from './logic';
 import { C, ENVELOPE_COLORS } from './theme';
+import { BANK_CATEGORIES } from './types';
 import { confirmDestructive } from './ui';
 
 export default function Envelopes() {
@@ -74,12 +75,25 @@ export default function Envelopes() {
         );
       })}
       <Btn label="+ New envelope" onPress={() => open('new')} />
-      <T v="tiny" style={{ textAlign: 'center' }}>Spending in a category with the same name as an envelope comes out of it.</T>
+      <T v="tiny" style={{ textAlign: 'center' }}>Bank spending comes out of the envelope with the same name as its category. You can link more categories when you edit an envelope.</T>
 
       <Sheet visible={edit !== null} onClose={() => setEdit(null)} title={edit === 'new' ? 'New envelope' : 'Edit envelope'}>
         <Field label="Name" value={name} onChangeText={setName} placeholder="Coffee" maxLength={24} />
         <EmojiPicker value={emoji} onChange={setEmoji} />
         <ColorPicker value={color} onChange={setColor} />
+        {edit !== 'new' && edit !== null ? (
+          <View style={{ gap: 5 }}>
+            <T v="small" style={{ fontWeight: '700' }}>Also takes bank spending from</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {BANK_CATEGORIES.filter((c) => c !== name).map((c) => {
+                const mine = data.categoryLinks[c] === edit;
+                const other = data.categoryLinks[c] && !mine ? data.envelopes.find((e) => e.id === data.categoryLinks[c])?.name : undefined;
+                return <Chip key={c} label={other ? `${c} (now ${other})` : c} selected={mine} onPress={() => setEnvelopeLink(edit as string, c, !mine)} />;
+              })}
+            </View>
+            <T v="tiny">Tap a category so its bank spending comes out of this envelope too.</T>
+          </View>
+        ) : null}
         <ErrorText>{err}</ErrorText>
         <Btn label="Save" onPress={save} />
         {edit !== 'new' ? (

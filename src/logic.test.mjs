@@ -331,3 +331,13 @@ test('spend messages: plain spend, and spend that borrowed from another envelope
   const m = L.spendMessages(before, covered, [{ date: '2026-01-02', amount: -25, category: 'Dining' }]);
   assert.deepEqual(m, ['oops! you just spent $25 on Dining and took from Fun. check app to see your budget!']);
 });
+
+test('merchant keys match across bank text; linked categories draw from the linked envelope', async () => {
+  const L = await import('./logic.ts');
+  assert.equal(L.merchantKey('STARBUCKS #1234 SEATTLE WA'), 'starbucks seattle');
+  assert.equal(L.merchantKey('Starbucks 99 Seattle'), 'starbucks seattle');
+  const env = (id, name) => ({ id, name, emoji: 'x', color: '#fff', createdOn: '2026-01-01' });
+  const d = { ledger: [{ id: 'a', date: '2026-01-01', kind: 'envelope', ref: 'e1', amount: -50 }], envelopes: [env('e1', 'Eating out')], bills: [], categoryLinks: { Dining: 'e1' }, txns: [{ id: 1, date: '2026-01-02', amount: -12, category: 'Dining' }] };
+  assert.equal(L.envelopeBalance(d, d.envelopes[0]), 38);
+  assert.equal(L.envelopeFor({ ...d, categoryLinks: {} }, 'Dining'), undefined);
+});

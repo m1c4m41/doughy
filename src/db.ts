@@ -31,6 +31,8 @@ export function emptyData(): AppData {
     thriftPearls: {},
     ownedDecor: [],
     placed: [],
+    categoryLinks: {},
+    merchantRules: {},
   };
 }
 
@@ -89,6 +91,15 @@ export function sanitize(raw: any): AppData {
     }
   }
   d.bonusPearls = isNum(raw.bonusPearls) ? Math.max(0, Math.floor(raw.bonusPearls)) : 0;
+  for (const key of ['categoryLinks', 'merchantRules'] as const) {
+    const src = raw[key];
+    if (src && typeof src === 'object') {
+      for (const [k, v] of Object.entries(src as Record<string, unknown>).slice(0, 400)) {
+        if (isStr(v) && k.length <= 60 && v.length <= 60) d[key][k] = v;
+      }
+    }
+  }
+  for (const [cat, id] of Object.entries(d.categoryLinks)) if (!d.envelopes.some((e) => e.id === id)) delete d.categoryLinks[cat];
   d.pearlsSpent = isNum(raw.pearlsSpent) ? Math.max(0, Math.floor(raw.pearlsSpent)) : 0;
   // earlier versions had "fish" and "jelly" as decorations; they swim now
   d.ownedDecor = list(raw.ownedDecor, (x): string | null => (isStr(x) ? (x === 'fish' ? 'f-fish' : x === 'jelly' ? 'f-jelly' : x) : null));
@@ -315,7 +326,13 @@ export const removePlacedItem = (uid: string) => set(L.removePlaced(data, uid));
 // ---------- transactions ----------
 
 export function setCategory(id: number, category: string) {
-  set({ ...data, txns: data.txns.map((t) => (t.id === id ? { ...t, category } : t)) });
+  const t = data.txns.find((x) => x.id === id);
+  // remember the choice so the same shop lands in this category next time
+  const key = t ? L.merchantKey(t.description) : '';
+  const rules = key ? { ...data.merchantRules, [key]: category } : data.merchantRules;
+  const keys = Object.keys(rules);
+  if (keys.length > 300) delete rules[keys[0]];
+  set({ ...data, merchantRules: rules, txns: data.txns.map((x) => (x.id === id ? { ...x, category } : x)) });
 }
 
 /** CSV import. Rows with the same date, description and amount are treated as the same purchase. */
@@ -336,13 +353,21 @@ export async function addTransactions(rows: Omit<Txn, 'id'>[]): Promise<number> 
 }
 
 /** Bank sync: insert or update by plaidId, and delete what the bank removed. */
+/** Which bank categories send their spending to this envelope (besides one with the same name). */
+export function setEnvelopeLink(envId: string, category: string, on: boolean) {
+  const links = { ...data.categoryLinks };
+  if (on) links[category] = envId;
+  else if (links[category] === envId) delete links[category];
+  set({ ...data, categoryLinks: links });
+}
+
 export async function applySync(upserts: SyncTxn[], removedIds: string[], announce = false): Promise<{ added: number; updated: number; removed: number; messages: string[] }> {
   const txns = data.txns.map((t) => ({ ...t }));
   const byPlaid = new Map(txns.filter((t) => t.plaidId).map((t) => [t.plaidId as string, t]));
   let nextId = data.nextId;
   let added = 0;
   let updated = 0;
-  const fresh: SyncTxn[] = [];
+  const fresh: Txn[] = [];
   for (const u of upserts) {
     const existing = byPlaid.get(u.plaidId);
     if (existing) {
@@ -352,11 +377,12 @@ export async function applySync(upserts: SyncTxn[], removedIds: string[], announ
       existing.amount = u.amount;
       updated++;
     } else {
-      const t: Txn = { ...u, id: nextId++ };
+      const learned = data.merchantRules[L.merchantKey(u.description)];
+      const t: Txn = { ...u, ...(learned ? { category: learned } : {}), id: nextId++ };
       txns.push(t);
       byPlaid.set(u.plaidId, t);
       added++;
-      fresh.push(u);
+      fresh.push(t);
     }
   }
   const gone = new Set(removedIds);

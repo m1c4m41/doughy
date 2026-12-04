@@ -82,10 +82,21 @@ export function envelopeAllocated(data: AppData, id: string): number {
 }
 
 /** Spending in an envelope since it was created (refunds count against it). */
+/** Lowercase shop name from bank text: first two words, no numbers, so "STARBUCKS #123 SEATTLE" and "Starbucks 456" match. */
+export function merchantKey(description: string): string {
+  return description.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((w) => w.length > 1).slice(0, 2).join(' ');
+}
+
+/** The envelope that pays for a spending category: one you linked it to, otherwise the one with the same name. */
+export function envelopeFor(data: AppData, category: string): Envelope | undefined {
+  const linked = data.categoryLinks?.[category];
+  return (linked ? data.envelopes.find((e) => e.id === linked) : undefined) ?? data.envelopes.find((e) => e.name === category);
+}
+
 export function envelopeSpent(data: AppData, env: Envelope, month?: string): number {
   return round2(
     data.txns
-      .filter((t) => t.category === env.name && t.date >= env.createdOn && (!month || monthOf(t.date) === month))
+      .filter((t) => envelopeFor(data, t.category)?.id === env.id && t.date >= env.createdOn && (!month || monthOf(t.date) === month))
       .reduce((s, t) => s - t.amount, 0)
   );
 }
@@ -345,8 +356,9 @@ export function spendMessages(before: AppData, after: AppData, fresh: { date: st
   const spends = fresh.filter((t) => t.amount < -EPS);
   const out: string[] = [];
   spends.forEach((t, i) => {
-    const lastInCat = !spends.slice(i + 1).some((u) => u.category === t.category);
-    const from = lastInCat ? [...new Set(covers.filter((c) => c.to === t.category).map((c) => c.from))] : [];
+    const env = envelopeFor(after, t.category);
+    const lastInCat = !spends.slice(i + 1).some((u) => envelopeFor(after, u.category)?.id === env?.id);
+    const from = lastInCat && env ? [...new Set(covers.filter((c) => c.to === env.name).map((c) => c.from))] : [];
     const amt = fmtMoney(round2(-t.amount));
     out.push(
       from.length

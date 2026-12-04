@@ -93,7 +93,12 @@ export type AppData = {
   thriftPearls: Record<string, number>; // pearls earned per month (YYYY-MM) for spending under 30% of income
   ownedDecor: string[]; // every decoration and friend bought (repeats allowed)
   placed: Placed[]; // decorations standing in the city
+  categoryLinks: Record<string, string>; // bank category name -> the envelope its spending comes out of
+  merchantRules: Record<string, string>; // shop name (as in the bank text) -> the category you chose for it
 };
+
+/** The categories the bank sync can assign. */
+export const BANK_CATEGORIES = ['Groceries', 'Dining', 'Entertainment', 'Shopping', 'Health', 'Transport', 'Bills', 'Other'] as const;
 
 export const SPECIAL_CATEGORIES = ['Bills', 'Income', 'Reimbursement', 'Other'] as const;
 
