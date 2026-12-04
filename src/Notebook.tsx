@@ -72,7 +72,7 @@ export default function Notebook() {
     for (const t of pendingAll) {
       const a = acctOf(t);
       const key = t.account ?? 'none';
-      if (!m.has(key)) m.set(key, { key, label: a ? kindName[a.kind] : 'Account unknown', sub: a ? `${a.name}${a.mask ? ` ••${a.mask}` : ''}` : 'Sync again to learn which account', kind: a?.kind ?? 'other', total: 0, items: [] });
+      if (!m.has(key)) m.set(key, { key, label: a ? kindName[a.kind] : 'Account unknown', sub: a ? '' : 'Sync again to learn which account', kind: a?.kind ?? 'other', total: 0, items: [] });
       const g = m.get(key)!;
       g.items.push(t);
       g.total += t.amount;
@@ -96,7 +96,7 @@ export default function Notebook() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <Chip label={t.category} color={colorOf(t.category)} />
               {time ? <T v="tiny">{time}</T> : null}
-              {withAccount && a ? <T v="tiny">{a.kind === 'card' ? 'Card' : a.name}{a.mask ? ` ••${a.mask}` : ''}</T> : null}
+              {withAccount && a ? <T v="tiny">{kindName[a.kind]}</T> : null}
             </View>
           </View>
           <T v="body" style={{ fontWeight: '700', color: t.amount > 0 ? '#4FAE82' : C.ink }}>{t.amount > 0 ? '+' : ''}{fmtMoney(t.amount)}</T>
