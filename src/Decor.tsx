@@ -26,7 +26,7 @@ export default function DecorSheet({ visible, onClose, onEdit }: { visible: bool
         <T v="h2">{pearls} pearls to spend</T>
       </View>
       {onEdit ? <Btn tone="soft" label={`Edit city (${data.placed.length}/${MAX_PLACED} decorations)`} onPress={onEdit} /> : null}
-      <T v="small">Save shells into a goal to earn pearls: 1 pearl for every 5 shells, plus 10 bonus pearls when you finish a goal, 3 when you set aside a whale bill in full, and 5 while you spend under 30% of a month's income.</T>
+      <T v="small">Save shells into a goal to earn pearls: 1 pearl for every 5 shells, plus 10 bonus pearls when you finish a goal, 3 each time the whale collects a bill you set aside in full, and 5 while you spend under 30% of a month's income.</T>
       <Segmented options={[{ value: 'decor', label: 'Decorations' }, { value: 'friends', label: 'Sea friends' }]} value={tab} onChange={setTab} />
       <ErrorText>{err}</ErrorText>
       {tab === 'friends' ? (

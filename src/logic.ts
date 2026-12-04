@@ -4,7 +4,7 @@ import { MAX_PLACED, SAND, isFriend } from './types.ts';
 
 export const SHELLS_PER_PEARL = 5;
 export const GOAL_BONUS_PEARLS = 10;
-export const BILL_BONUS_PEARLS = 3; // for setting aside a whale bill in full, once per visit
+export const BILL_BONUS_PEARLS = 3; // when the whale collects a bill you had fully set aside
 const EPS = 0.005;
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -108,7 +108,7 @@ export const pearlsAvailable = (data: AppData) => Math.max(0, pearlsEarned(data)
 
 // ---------- income and whale visits ----------
 
-export type Visit = { billId: string; name: string; emoji: string; amount: number; date: string; fromReserve: number };
+export type Visit = { billId: string; name: string; emoji: string; amount: number; date: string; fromReserve: number; pearls: number };
 export type ThriftAward = { month: string; pearls: number; spent: number; income: number };
 export type DueResult = { data: AppData; incomeTotal: number; incomeCount: number; visits: Visit[]; thrift?: ThriftAward | null };
 
@@ -134,6 +134,7 @@ export function processDue(data: AppData, today: string): DueResult {
     if (next !== income.nextDate) income = { ...income, nextDate: next };
   }
 
+  let bonus = 0;
   let changed = incomeCount > 0;
   const bills = data.bills.map((b) => {
     let next = b.nextDate;
@@ -145,7 +146,9 @@ export function processDue(data: AppData, today: string): DueResult {
         reserve = round2(reserve - used);
       }
       ledger.push({ id: `bill-${b.id}-${next}`, date: next, kind: 'bill', ref: b.id, amount: -b.amount, note: b.name });
-      visits.push({ billId: b.id, name: b.name, emoji: b.emoji, amount: b.amount, date: next, fromReserve: used });
+      const pearls = used + EPS >= b.amount ? BILL_BONUS_PEARLS : 0;
+      bonus += pearls;
+      visits.push({ billId: b.id, name: b.name, emoji: b.emoji, amount: b.amount, date: next, fromReserve: used, pearls });
       next = advance(b.frequency, next, b.anchor);
     }
     if (next === b.nextDate) return b;
@@ -155,7 +158,7 @@ export function processDue(data: AppData, today: string): DueResult {
 
   if (!changed) return { data, incomeTotal: 0, incomeCount: 0, visits: [] };
   visits.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return { data: { ...data, income, bills, ledger }, incomeTotal: round2(incomeTotal), incomeCount, visits };
+  return { data: { ...data, income, bills, ledger, bonusPearls: data.bonusPearls + bonus }, incomeTotal: round2(incomeTotal), incomeCount, visits };
 }
 
 // ---------- thrifty months ----------
@@ -299,21 +302,7 @@ export function reserveForBill(data: AppData, billId: string, amount: number, to
   if (amount > 0 && amount > pouch(data) + EPS) return { ok: false, error: 'Not enough shells in the pouch.' };
   if (amount < 0 && -amount > billReserved(data, billId) + EPS) return { ok: false, error: "That's more than is set aside." };
   const entry = { id: newId('rsv', data), date: today, kind: 'reserve' as const, ref: billId, amount: -amount, note: bill.name };
-  let next: AppData = { ...data, ledger: [...data.ledger, entry] };
-  let filled = false;
-  if (amount > 0 && bill.bonusFor !== bill.nextDate && billReserved(next, billId) + EPS >= bill.amount) {
-    filled = true;
-    next = { ...next, bonusPearls: next.bonusPearls + BILL_BONUS_PEARLS, bills: next.bills.map((b) => (b.id === billId ? { ...b, bonusFor: b.nextDate } : b)) };
-  }
-  return { ok: true, data: next, extra: { filled } };
-}
-
-/** Pearl bonus for any bill that is fully set aside for its coming visit (once per visit). */
-export function awardFilledBills(data: AppData): AppData {
-  const due = data.bills.filter((b) => b.bonusFor !== b.nextDate && billReserved(data, b.id) + EPS >= b.amount);
-  if (!due.length) return data;
-  const ids = new Set(due.map((b) => b.id));
-  return { ...data, bonusPearls: data.bonusPearls + BILL_BONUS_PEARLS * due.length, bills: data.bills.map((b) => (ids.has(b.id) ? { ...b, bonusFor: b.nextDate } : b)) };
+  return { ok: true, data: { ...data, ledger: [...data.ledger, entry] } };
 }
 
 /** An envelope that went below zero borrows from the others (fullest first) so you can see what is really left. */

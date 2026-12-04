@@ -131,7 +131,6 @@ export default function Home({ onSettings, goTab }: { onSettings: () => void; go
     setAmt('');
     setErr('');
     if ('completed' in r && r.completed) notify('Goal reached! 🎉', 'The otter earned 10 bonus pearls. Visit the shop to decorate!');
-    if ('filled' in r && r.filled) notify('Whale bill covered! 🐋', 'It is fully set aside. The otter earned bonus pearls.');
   };
 
   return (

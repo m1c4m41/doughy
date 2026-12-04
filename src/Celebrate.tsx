@@ -78,6 +78,7 @@ export default function Celebrate({ moment, onNext }: { moment: Moment; onNext: 
                 </View>
               ))}
             </View>
+            {moment.visits.some((v) => v.pearls > 0) ? <T v="small" style={{ fontWeight: '700' }}>+{moment.visits.reduce((s, v) => s + v.pearls, 0)} pearls for bills you had set aside in full!</T> : null}
             <T v="small" style={{ color: C.inkSoft }}>Collected {fmtMoney(total)} in shells for your bills.</T>
           </>
         )}

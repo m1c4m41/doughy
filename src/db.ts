@@ -67,7 +67,7 @@ export function sanitize(raw: any): AppData {
   );
   d.bills = list(raw.bills, (b): Bill | null =>
     b && isStr(b.id) && isStr(b.name) && isStr(b.emoji) && isNum(b.amount) && FREQS.includes(b.frequency) && L.isDateStr(b.nextDate) && L.isDateStr(b.anchor)
-      ? { id: b.id, name: b.name, emoji: b.emoji, amount: b.amount, frequency: b.frequency, nextDate: b.nextDate, anchor: b.anchor, bonusFor: isStr(b.bonusFor) ? b.bonusFor : undefined }
+      ? { id: b.id, name: b.name, emoji: b.emoji, amount: b.amount, frequency: b.frequency, nextDate: b.nextDate, anchor: b.anchor, }
       : null
   );
   d.goals = list(raw.goals, (g): Goal | null =>
@@ -149,7 +149,7 @@ const listeners = new Set<() => void>();
 
 function set(next: AppData) {
   if (next === data) return;
-  next = L.awardFilledBills(L.coverOverspends(next, L.todayStr()));
+  next = L.coverOverspends(next, L.todayStr());
   data = next;
   try {
     storage?.setItem(KEY, JSON.stringify(data));
@@ -259,7 +259,6 @@ export function saveBill(p: { id?: string; name: string; emoji: string; amount: 
     frequency: p.frequency,
     nextDate: p.nextDate,
     anchor: moved ? p.nextDate : existing!.anchor,
-    bonusFor: existing?.bonusFor,
   };
   set({ ...data, bills: existing ? data.bills.map((b) => (b.id === bill.id ? bill : b)) : [...data.bills, bill] });
   return { ok: true };
@@ -301,11 +300,7 @@ export function removeGoal(id: string) {
 // ---------- decorations ----------
 
 export const adjustPouch = (target: number): Ok => apply(L.setPouch(data, target, today()));
-export function reserveForWhale(id: string, amount: number): Ok & { filled?: boolean } {
-  const r = L.reserveForBill(data, id, amount, today());
-  const res = apply(r);
-  return r.ok ? { ...res, filled: r.extra?.filled === true } : res;
-}
+export const reserveForWhale = (id: string, amount: number): Ok => apply(L.reserveForBill(data, id, amount, today()));
 export const buyDecorItem = (id: string, cost: number): Ok => apply(L.buyDecor(data, id, cost));
 export const placeDecorItem = (id: string, x: number, y: number) => set(L.placeDecor(data, id, x, y));
 export const movePlacedItem = (uid: string, x: number, y: number) => set(L.movePlaced(data, uid, x, y));

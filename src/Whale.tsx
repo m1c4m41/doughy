@@ -3,10 +3,10 @@ import { ScrollView, View } from 'react-native';
 import { Whale } from './art';
 import { removeBill, reserveForWhale, saveBill, useData } from './db';
 import { Bar, Btn, Card, DateField, EmojiBadge, EmojiPicker, ErrorText, Field, Segmented, Sheet, T, parseMoney } from './kit';
-import { BILL_BONUS_PEARLS, billReserved, daysBetween, fmtMoney, pouch, todayStr, upcomingVisits } from './logic';
+import { billReserved, daysBetween, fmtMoney, pouch, todayStr, upcomingVisits } from './logic';
 import { C } from './theme';
 import type { Frequency } from './types';
-import { confirmDestructive, notify } from './ui';
+import { confirmDestructive } from './ui';
 
 const FREQ: { value: Frequency; label: string }[] = [
   { value: 'weekly', label: 'Weekly' },
@@ -96,7 +96,7 @@ export default function WhaleScreen() {
               </T>
               <Field label="Shells" value={asideAmt} onChangeText={setAsideAmt} keyboardType="decimal-pad" placeholder={String(need)} />
               <ErrorText>{err}</ErrorText>
-              <Btn label="Set aside" onPress={() => { const r = reserveForWhale(b.id, parseMoney(asideAmt)); if (!r.ok) return setErr(r.error); setAside(null); if (r.filled) notify('Whale bill covered! 🐋', `${b.name} is fully set aside. The otter earned ${BILL_BONUS_PEARLS} bonus pearls.`); }} />
+              <Btn label="Set aside" onPress={() => { const r = reserveForWhale(b.id, parseMoney(asideAmt)); if (!r.ok) return setErr(r.error); setAside(null); }} />
               <Btn label="Take back to pouch" tone="soft" onPress={() => { const r = reserveForWhale(b.id, -parseMoney(asideAmt)); if (!r.ok) return setErr(r.error); setAside(null); }} />
             </>
           );

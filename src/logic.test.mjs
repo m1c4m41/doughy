@@ -283,18 +283,14 @@ test('whale uses set-aside shells first, and deleting a bill returns them', () =
   assert.equal(kept.bills.length, 0);
 });
 
-test('filling a whale bill pays a one-time pearl bonus per visit', async () => {
+test('whale pays a pearl bonus only for bills fully set aside', async () => {
   const L = await import('./logic.ts');
-  const base = { ledger: [{ id: 'i', date: '2026-01-01', kind: 'income', amount: 500 }], bills: [{ id: 'b1', name: 'Rent', emoji: '🏠', amount: 100, frequency: 'monthly', nextDate: '2026-02-01', anchor: '2026-02-01' }], bonusPearls: 0, goals: [], envelopes: [], txns: [], contributedTotal: 0 };
-  let r = L.reserveForBill(base, 'b1', 60, '2026-01-05');
-  assert.equal(r.extra.filled, false);
-  r = L.reserveForBill(r.data, 'b1', 40, '2026-01-06');
-  assert.equal(r.extra.filled, true);
+  const bill = (id, nd) => ({ id, name: id, emoji: '🏠', amount: 100, frequency: 'monthly', nextDate: nd, anchor: nd });
+  const d = { ledger: [{ id: 'i', date: '2026-01-01', kind: 'income', amount: 500 }, { id: 'r1', date: '2026-01-02', kind: 'reserve', ref: 'a', amount: -100 }, { id: 'r2', date: '2026-01-02', kind: 'reserve', ref: 'b', amount: -60 }], bills: [bill('a', '2026-02-01'), bill('b', '2026-02-01')], income: null, bonusPearls: 0, goals: [], envelopes: [], txns: [], contributedTotal: 0 };
+  assert.equal(L.reserveForBill(d, 'a', 0.5, '2026-01-03').data.bonusPearls, 0);
+  const r = L.processDue(d, '2026-02-01');
   assert.equal(r.data.bonusPearls, L.BILL_BONUS_PEARLS);
-  r = L.reserveForBill(r.data, 'b1', -10, '2026-01-07');
-  r = L.reserveForBill(r.data, 'b1', 10, '2026-01-08');
-  assert.equal(r.extra.filled, false);
-  assert.equal(r.data.bonusPearls, L.BILL_BONUS_PEARLS);
+  assert.deepEqual(r.visits.map((v) => v.pearls), [L.BILL_BONUS_PEARLS, 0]);
 });
 
 test('overspent envelope borrows from the fullest others; goal take-back returns shells and pearls', async () => {
