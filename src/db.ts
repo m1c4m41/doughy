@@ -52,7 +52,7 @@ export function sanitize(raw: any): AppData {
   if (!raw || typeof raw !== 'object') return d;
   d.txns = list(raw.txns, (t): Txn | null =>
     t && L.isDateStr(t.date) && isStr(t.description) && isNum(t.amount) && isStr(t.category)
-      ? { id: 0, date: t.date, description: t.description, amount: t.amount, category: t.category, ...(isStr(t.plaidId) ? { plaidId: t.plaidId } : {}) }
+      ? { id: 0, date: t.date, description: t.description, amount: t.amount, category: t.category, ...(isStr(t.plaidId) ? { plaidId: t.plaidId } : {}), ...(t.pending === true ? { pending: true } : {}) }
       : null
   ).map((t, i) => ({ ...t, id: i + 1 }));
   d.nextId = d.txns.length + 1;
@@ -375,6 +375,8 @@ export async function applySync(upserts: SyncTxn[], removedIds: string[], announ
       existing.date = u.date;
       existing.description = u.description;
       existing.amount = u.amount;
+      if (u.pending) existing.pending = true;
+      else delete existing.pending;
       updated++;
     } else {
       const learned = data.merchantRules[L.merchantKey(u.description)];

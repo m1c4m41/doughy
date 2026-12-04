@@ -174,14 +174,15 @@ async function openLink(linkToken: string, receivedRedirectUri?: string): Promis
   });
 }
 
-const SKIP_DETAIL = new Set([
-  // Paying a card or moving money between your own accounts would double-count spending.
+// Paying a card or moving money between your own accounts is kept, but filed as "Transfer" so it never counts as spending twice.
+const TRANSFER_DETAIL = new Set([
   'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT',
   'TRANSFER_IN_ACCOUNT_TRANSFER',
   'TRANSFER_OUT_ACCOUNT_TRANSFER',
 ]);
 
 export function mapCategory(primary: string | null, detail: string | null): string {
+  if (detail && TRANSFER_DETAIL.has(detail)) return 'Transfer';
   if (detail === 'FOOD_AND_DRINK_GROCERIES') return 'Groceries';
   switch (primary) {
     case 'INCOME':
@@ -210,14 +211,13 @@ export function mapCategory(primary: string | null, detail: string | null): stri
 }
 
 export function toSyncTxn(t: WireTxn): SyncTxn | null {
-  if (t.pending) return null; // wait until it posts
-  if (t.detail && SKIP_DETAIL.has(t.detail)) return null;
   return {
     plaidId: t.id,
     date: t.date,
     description: t.name,
     amount: -t.amount, // Plaid: positive = money out. This app: negative = spending.
     category: mapCategory(t.category, t.detail),
+    ...(t.pending ? { pending: true } : {}),
   };
 }
 
@@ -237,6 +237,7 @@ async function syncItem(item: Item, announce: boolean) {
 }
 
 const LAST_KEY = 'budget.plaid.last';
+const BACKFILL_KEY = 'budget.plaid.all2';
 let syncing = false;
 export function lastSyncInfo(): { at: number; msg: string } | null {
   try {
@@ -283,7 +284,10 @@ async function syncAllItems(items: Item[]): Promise<string> {
   let added = 0;
   let updated = 0;
   let removed = 0;
-  const announce = lastSyncInfo() !== null; // the first sync loads history quietly
+  // Older versions skipped pending items, transfers and card payments. Read everything once more to fill those in.
+  const backfill = !localStorage.getItem(BACKFILL_KEY);
+  if (backfill) for (const it of items) delete it.cursor;
+  const announce = !backfill && lastSyncInfo() !== null; // the first sync loads history quietly
   for (const item of items) {
     const r = await syncItem(item, announce);
     r.messages.slice(0, 4).forEach((m) => toast(m));
@@ -292,6 +296,11 @@ async function syncAllItems(items: Item[]): Promise<string> {
     added += r.added;
     updated += r.updated;
     removed += r.removed;
+  }
+  if (backfill) {
+    try {
+      localStorage.setItem(BACKFILL_KEY, '1');
+    } catch {}
   }
   return `${added} new, ${updated} updated, ${removed} removed.`;
 }

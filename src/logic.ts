@@ -353,7 +353,7 @@ export function spendMessages(before: AppData, after: AppData, fresh: { date: st
     const over = after.envelopes.find((x) => x.id === entries[i + 1]?.ref);
     if (donor && over) covers.push({ from: donor.name, to: over.name });
   });
-  const spends = fresh.filter((t) => t.amount < -EPS);
+  const spends = fresh.filter((t) => t.amount < -EPS && t.category !== 'Transfer' && !(t as { pending?: boolean }).pending);
   const out: string[] = [];
   spends.forEach((t, i) => {
     const env = envelopeFor(after, t.category);
@@ -401,7 +401,7 @@ export function checkEnvelopeName(data: AppData, rawName: string, exceptId?: str
   if (data.envelopes.some((e) => e.id !== exceptId && e.name.toLowerCase() === name.toLowerCase())) {
     return 'You already have an envelope with that name.';
   }
-  if (['bills', 'income', 'reimbursement', 'other'].includes(name.toLowerCase())) return `"${name}" is a reserved name.`;
+  if (['bills', 'income', 'reimbursement', 'transfer', 'other'].includes(name.toLowerCase())) return `"${name}" is a reserved name.`;
   return null;
 }
 
@@ -489,7 +489,7 @@ export type Slice = { category: string; total: number; pct: number };
 export function distribution(txns: Txn[], month: string): { slices: Slice[]; total: number } {
   const totals = new Map<string, number>();
   for (const t of txns) {
-    if (monthOf(t.date) !== month || t.category === 'Income' || t.category === 'Reimbursement') continue;
+    if (monthOf(t.date) !== month || t.category === 'Income' || t.category === 'Reimbursement' || t.category === 'Transfer') continue;
     totals.set(t.category, (totals.get(t.category) ?? 0) - t.amount);
   }
   const rows = [...totals.entries()].filter(([, v]) => v > EPS).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));

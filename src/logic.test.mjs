@@ -341,3 +341,15 @@ test('merchant keys match across bank text; linked categories draw from the link
   assert.equal(L.envelopeBalance(d, d.envelopes[0]), 38);
   assert.equal(L.envelopeFor({ ...d, categoryLinks: {} }, 'Dining'), undefined);
 });
+
+test('transfers and pending items are kept but never count as spending', async () => {
+  const L = await import('./logic.ts');
+  const d = { txns: [
+    { id: 1, date: '2026-03-02', description: 'Card payment', amount: -300, category: 'Transfer' },
+    { id: 2, date: '2026-03-03', description: 'Cafe', amount: -8, category: 'Dining', pending: true },
+    { id: 3, date: '2026-03-04', description: 'Pay', amount: 900, category: 'Income' },
+  ] };
+  const dist = L.distribution(d.txns, '2026-03');
+  assert.deepEqual(dist.slices.map((s) => s.category), ['Dining']);
+  assert.equal(L.spendMessages({ ledger: [], envelopes: [], bills: [], txns: [] }, { ledger: [], envelopes: [], bills: [], txns: [] }, d.txns).length, 0);
+});

@@ -5,6 +5,7 @@ export type Txn = {
   amount: number; // negative = spending, positive = money in
   category: string; // an envelope name, or Bills / Income / Other
   plaidId?: string;
+  pending?: boolean; // the bank has not finished posting it yet
 };
 
 /** A transaction pulled from a bank sync. plaidId makes re-syncing idempotent. */
@@ -100,7 +101,7 @@ export type AppData = {
 /** The categories the bank sync can assign. */
 export const BANK_CATEGORIES = ['Groceries', 'Dining', 'Entertainment', 'Shopping', 'Health', 'Transport', 'Bills', 'Other'] as const;
 
-export const SPECIAL_CATEGORIES = ['Bills', 'Income', 'Reimbursement', 'Other'] as const;
+export const SPECIAL_CATEGORIES = ['Bills', 'Income', 'Reimbursement', 'Transfer', 'Other'] as const;
 
 export const STARTER_ENVELOPES: { name: string; emoji: string; color: string }[] = [
   { name: 'Groceries', emoji: '🥬', color: '#BDE8CF' },

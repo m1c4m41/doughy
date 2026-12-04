@@ -7,7 +7,7 @@ import { THRIFT_LIMIT, THRIFT_PEARLS, distribution, fmtMoney, monthOf, shiftMont
 import { C } from './theme';
 import { SPECIAL_CATEGORIES } from './types';
 
-const SPECIAL_COLOR: Record<string, string> = { Bills: C.skyDeep, Income: C.mintDeep, Reimbursement: '#8FD3D9', Other: '#C9CBE0' };
+const SPECIAL_COLOR: Record<string, string> = { Bills: C.skyDeep, Income: C.mintDeep, Reimbursement: '#8FD3D9', Transfer: '#B8C4D6', Other: '#C9CBE0' };
 const FALLBACK = ['#FFB3C6', '#BDE8CF', '#FFD3B5', '#D5CBF5', '#B9D6F2', '#FFEFA8', '#C6EEF2', '#F6C6E3'];
 const monthLabel = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
@@ -117,7 +117,7 @@ export default function Notebook() {
               {head ? <T v="tiny" style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4, fontWeight: '800' }}>{t.date}</T> : null}
               <Pressable onPress={() => setPick(t.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#F1EBD8' }}>
                 <View style={{ flex: 1, gap: 3 }}>
-                  <T v="body" numberOfLines={1}>{t.description}</T>
+                  <T v="body" numberOfLines={1}>{t.description}{t.pending ? ' · pending' : ''}</T>
                   <View style={{ flexDirection: 'row' }}>
                     <Chip label={t.category} color={colorOf(t.category)} />
                   </View>
