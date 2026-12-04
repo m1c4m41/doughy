@@ -87,6 +87,25 @@ export function merchantKey(description: string): string {
   return description.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((w) => w.length > 1).slice(0, 2).join(' ');
 }
 
+/**
+ * What category past transactions from the same shop (and the same direction, spending or money in) ended up in.
+ * Picks the most common one; ties go to the most recent. Returns undefined when the shop is new.
+ */
+export function learnedCategory(txns: { date: string; description: string; amount: number; category: string }[], description: string, amount: number): string | undefined {
+  const key = merchantKey(description);
+  if (!key) return undefined;
+  const counts = new Map<string, { n: number; last: string }>();
+  for (const t of txns) {
+    if (merchantKey(t.description) !== key || t.amount > 0 !== amount > 0) continue;
+    const c = counts.get(t.category) ?? { n: 0, last: '' };
+    counts.set(t.category, { n: c.n + 1, last: t.date > c.last ? t.date : c.last });
+  }
+  let best: string | undefined;
+  let bestV = { n: 0, last: '' };
+  for (const [cat, v] of counts) if (v.n > bestV.n || (v.n === bestV.n && v.last > bestV.last)) { best = cat; bestV = v; }
+  return best;
+}
+
 /** The envelope that pays for a spending category: one you linked it to, otherwise the one with the same name. */
 export function envelopeFor(data: AppData, category: string): Envelope | undefined {
   const linked = data.categoryLinks?.[category];

@@ -387,7 +387,10 @@ export async function applySync(upserts: SyncTxn[], removedIds: string[], announ
       if (u.time) existing.time = u.time;
       updated++;
     } else {
-      const learned = data.merchantRules[L.merchantKey(u.description)];
+      // your own fix for this shop wins; otherwise copy what past transactions from it were filed under
+      const rule = data.merchantRules[L.merchantKey(u.description)];
+      const keepBank = u.category === 'Transfer' || u.category === 'Income';
+      const learned = rule ?? (keepBank ? undefined : L.learnedCategory(txns, u.description, u.amount));
       const t: Txn = { ...u, ...(learned ? { category: learned } : {}), id: nextId++ };
       txns.push(t);
       byPlaid.set(u.plaidId, t);

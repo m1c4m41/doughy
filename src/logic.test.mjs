@@ -353,3 +353,15 @@ test('transfers and pending items are kept but never count as spending', async (
   assert.deepEqual(dist.slices.map((s) => s.category), ['Dining']);
   assert.equal(L.spendMessages({ ledger: [], envelopes: [], bills: [], txns: [] }, { ledger: [], envelopes: [], bills: [], txns: [] }, d.txns).length, 0);
 });
+
+test('learnedCategory copies what past transactions from the same shop were filed under', async () => {
+  const L = await import('./logic.ts');
+  const past = [
+    { date: '2026-01-01', description: 'COFFEE HUT #12 SEATTLE', amount: -5, category: 'Dining' },
+    { date: '2026-01-05', description: 'Coffee Hut 99 Seattle', amount: -4, category: 'Dining' },
+    { date: '2026-01-06', description: 'Coffee Hut 7 Seattle', amount: -4, category: 'Other' },
+    { date: '2026-01-07', description: 'Coffee Hut refund Seattle', amount: 4, category: 'Income' },
+  ];
+  assert.equal(L.learnedCategory(past, 'COFFEE HUT #44 SEATTLE', -6), 'Dining');
+  assert.equal(L.learnedCategory(past, 'Brand New Shop', -6), undefined);
+});
