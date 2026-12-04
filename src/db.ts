@@ -408,10 +408,10 @@ export async function applySync(upserts: SyncTxn[], removedIds: string[], announ
   const gone = new Set(removedIds);
   const kept = txns.filter((t) => !(t.plaidId && gone.has(t.plaidId)));
   const before = data;
-  // money in goes straight to the pouch: posted deposits from the last 30 days, once each (own-account transfers excluded)
-  const depositCutoff = L.addDays(L.todayStr(), -30);
+  // money in goes straight to the pouch: posted deposits from the week of 2026-11-30 on (earlier ones were added by hand), once each, own-account transfers excluded
+  const depositCutoff = '2026-11-30';
   const keptIds = new Set(kept.map((t) => t.plaidId).filter(Boolean));
-  const ledger = data.ledger.filter((e) => !(e.id.startsWith('bank-') && !keptIds.has(e.ref)));
+  const ledger = data.ledger.filter((e) => !(e.id.startsWith('bank-') && (!keptIds.has(e.ref) || e.date < depositCutoff)));
   const have = new Set(ledger.map((e) => e.id));
   for (const t of kept) {
     if (!t.plaidId || t.pending || t.amount <= 0 || t.category === 'Transfer' || t.date < depositCutoff || have.has(`bank-${t.plaidId}`)) continue;
