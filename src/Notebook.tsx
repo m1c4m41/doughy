@@ -64,9 +64,10 @@ export default function Notebook() {
 
   const acctOf = (t: { account?: string }) => (t.account ? data.accounts[t.account] : undefined);
   const kindName: Record<string, string> = { checking: 'Checking', savings: 'Savings', card: 'Card', other: 'Other' };
-  const kindsSeen = (['checking', 'savings', 'card', 'other'] as const).filter((k) => data.txns.some((t) => !t.pending && (acctOf(t)?.kind ?? 'other') === k));
+  const tabKind = (t: { account?: string }) => { const k = acctOf(t)?.kind ?? 'other'; return k === 'card' ? 'other' : k; };
+  const kindsSeen = (['checking', 'savings', 'other'] as const).filter((k) => data.txns.some((t) => !t.pending && tabKind(t) === k));
   const kindOptions = kindsSeen.length > 1 || Object.keys(data.accounts).length > 0 ? [{ value: 'all', label: 'All' }, ...kindsSeen.map((k) => ({ value: k as string, label: kindName[k] }))] : [];
-  const shown = tab === 'posted' && kind !== 'all' ? list.filter((t) => (acctOf(t)?.kind ?? 'other') === kind) : list;
+  const shown = tab === 'posted' && kind !== 'all' ? list.filter((t) => tabKind(t) === kind) : list;
   const pendingGroups = (() => {
     const m = new Map<string, { key: string; label: string; sub: string; kind: 'checking' | 'savings' | 'card' | 'other'; total: number; items: typeof pendingAll }>();
     for (const t of pendingAll) {
