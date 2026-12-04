@@ -336,12 +336,13 @@ export async function addTransactions(rows: Omit<Txn, 'id'>[]): Promise<number> 
 }
 
 /** Bank sync: insert or update by plaidId, and delete what the bank removed. */
-export async function applySync(upserts: SyncTxn[], removedIds: string[]): Promise<{ added: number; updated: number; removed: number }> {
+export async function applySync(upserts: SyncTxn[], removedIds: string[], announce = false): Promise<{ added: number; updated: number; removed: number; messages: string[] }> {
   const txns = data.txns.map((t) => ({ ...t }));
   const byPlaid = new Map(txns.filter((t) => t.plaidId).map((t) => [t.plaidId as string, t]));
   let nextId = data.nextId;
   let added = 0;
   let updated = 0;
+  const fresh: SyncTxn[] = [];
   for (const u of upserts) {
     const existing = byPlaid.get(u.plaidId);
     if (existing) {
@@ -355,12 +356,18 @@ export async function applySync(upserts: SyncTxn[], removedIds: string[]): Promi
       txns.push(t);
       byPlaid.set(u.plaidId, t);
       added++;
+      fresh.push(u);
     }
   }
   const gone = new Set(removedIds);
   const kept = txns.filter((t) => !(t.plaidId && gone.has(t.plaidId)));
+  const before = data;
   set({ ...data, txns: kept, nextId });
-  return { added, updated, removed: txns.length - kept.length };
+  // only recent spending, and never on the very first sync (that would announce months of history)
+  const cutoff = L.addDays(L.todayStr(), -7);
+  const recent = fresh.filter((u) => u.date >= cutoff);
+  const messages = announce ? L.spendMessages(before, data, recent) : [];
+  return { added, updated, removed: txns.length - kept.length, messages };
 }
 
 // ---------- backup and reset ----------

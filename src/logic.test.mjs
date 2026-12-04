@@ -319,3 +319,15 @@ test('taking shells out of a goal can make the newest purchases go away', async 
   assert.equal(r.data.pearlsSpent, 2);
   assert.deepEqual(r.data.ownedDecor, ['coral']);
 });
+
+test('spend messages: plain spend, and spend that borrowed from another envelope', async () => {
+  const L = await import('./logic.ts');
+  const env = (id, name) => ({ id, name, emoji: 'x', color: '#fff', createdOn: '2026-01-01' });
+  const before = { ledger: [{ id: 'a', date: '2026-01-01', kind: 'envelope', ref: 'e1', amount: -50 }, { id: 'b', date: '2026-01-01', kind: 'envelope', ref: 'e2', amount: -10 }], envelopes: [env('e1', 'Fun'), env('e2', 'Dining')], txns: [], bills: [] };
+  const plain = L.spendMessages(before, before, [{ date: '2026-01-02', amount: -5, category: 'Dining' }, { date: '2026-01-02', amount: 20, category: 'Other' }]);
+  assert.deepEqual(plain, ['you just spent $5 on Dining! check the app to see how much of your budget you have less~']);
+  const after = { ...before, txns: [{ id: 't', date: '2026-01-02', amount: -25, category: 'Dining' }] };
+  const covered = L.coverOverspends(after, '2026-01-02');
+  const m = L.spendMessages(before, covered, [{ date: '2026-01-02', amount: -25, category: 'Dining' }]);
+  assert.deepEqual(m, ['oops! you just spent $25 on Dining and took from Fun. check app to see your budget!']);
+});

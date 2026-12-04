@@ -13,7 +13,7 @@ import Settings from './src/Settings';
 import Whale from './src/Whale';
 import { getData, processToday, useData } from './src/db';
 import { T } from './src/kit';
-import { notify } from './src/ui';
+import { dismissToast, notify, useToasts } from './src/ui';
 import { autoSync, resumeOAuth, returningFromBank } from './src/plaid';
 import { C } from './src/theme';
 
@@ -34,6 +34,7 @@ export default function App() {
   const [queue, setQueue] = useState<Moment[]>([]);
   const data = useData();
   const lastRun = useRef('');
+  const toasts = useToasts();
 
   const runDue = useCallback(() => {
     const key = new Date().toDateString();
@@ -106,6 +107,16 @@ export default function App() {
           ))}
         </View>
       </View>
+      {toasts.length > 0 ? (
+        <View style={{ position: 'absolute', left: 12, right: 12, top: 12, zIndex: 300, gap: 8, maxWidth: 536, alignSelf: 'center' }} pointerEvents="box-none">
+          {toasts.map((t) => (
+            <Pressable key={t.id} onPress={() => dismissToast(t.id)} style={{ backgroundColor: '#fff', borderRadius: 18, padding: 14, flexDirection: 'row', gap: 10, alignItems: 'center', borderWidth: 2, borderColor: C.lilacDeep, boxShadow: '0px 6px 18px rgba(80,70,140,0.25)' } as object}>
+              <T v="body" style={{ fontSize: 22 }}>🐚</T>
+              <T v="small" style={{ flex: 1, color: C.ink }}>{t.text}</T>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <Settings visible={settings} onClose={() => setSettings(false)} />
       {queue.length > 0 ? <Celebrate moment={queue[0]} onNext={() => setQueue((q) => q.slice(1))} /> : null}
     </SafeAreaView>

@@ -1,5 +1,6 @@
 // Web-only bank sync through Plaid Link + the sync worker (see worker/index.js).
 // Plaid access tokens are useless without the Plaid secret, which lives only on the worker.
+import { toast } from './ui';
 import { applySync } from './db';
 import type { SyncTxn } from './types';
 
@@ -227,10 +228,10 @@ type SyncResponse = {
   next_cursor: string;
 };
 
-async function syncItem(item: Item) {
+async function syncItem(item: Item, announce: boolean) {
   const r = await api<SyncResponse>('/sync', { access_token: item.accessToken, cursor: item.cursor });
   const upserts = [...r.added, ...r.modified].map(toSyncTxn).filter((x): x is SyncTxn => x !== null);
-  const res = await applySync(upserts, r.removed);
+  const res = await applySync(upserts, r.removed, announce);
   item.cursor = r.next_cursor;
   return res;
 }
@@ -282,8 +283,11 @@ async function syncAllItems(items: Item[]): Promise<string> {
   let added = 0;
   let updated = 0;
   let removed = 0;
+  const announce = lastSyncInfo() !== null; // the first sync loads history quietly
   for (const item of items) {
-    const r = await syncItem(item);
+    const r = await syncItem(item, announce);
+    r.messages.slice(0, 4).forEach((m) => toast(m));
+    if (r.messages.length > 4) toast(`and ${r.messages.length - 4} more new transactions. check the app!`);
     saveItems(items); // persist the new cursor after each bank
     added += r.added;
     updated += r.updated;

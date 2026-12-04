@@ -331,6 +331,32 @@ export function coverOverspends(data: AppData, today: string): AppData {
   return next;
 }
 
+/** Friendly in-app messages for bank transactions that just arrived (spending only). */
+export function spendMessages(before: AppData, after: AppData, fresh: { date: string; amount: number; category: string }[]): string[] {
+  const seen = new Set(before.ledger.map((e) => e.id));
+  const covers: { from: string; to: string }[] = [];
+  const entries = after.ledger.filter((e) => !seen.has(e.id));
+  entries.forEach((e, i) => {
+    if (!e.id.startsWith('cov-') || !(e.amount > 0)) return;
+    const donor = after.envelopes.find((x) => x.id === e.ref);
+    const over = after.envelopes.find((x) => x.id === entries[i + 1]?.ref);
+    if (donor && over) covers.push({ from: donor.name, to: over.name });
+  });
+  const spends = fresh.filter((t) => t.amount < -EPS);
+  const out: string[] = [];
+  spends.forEach((t, i) => {
+    const lastInCat = !spends.slice(i + 1).some((u) => u.category === t.category);
+    const from = lastInCat ? [...new Set(covers.filter((c) => c.to === t.category).map((c) => c.from))] : [];
+    const amt = fmtMoney(round2(-t.amount));
+    out.push(
+      from.length
+        ? `oops! you just spent ${amt} on ${t.category} and took from ${from.join(' and ')}. check app to see your budget!`
+        : `you just spent ${amt} on ${t.category}! check the app to see how much of your budget you have less~`
+    );
+  });
+  return out;
+}
+
 /** Deleting a bill gives its set-aside shells back to the pouch. */
 export function closeBill(data: AppData, billId: string, today: string): AppData {
   const back = billReserved(data, billId);
