@@ -305,3 +305,17 @@ test('overspent envelope borrows from the fullest others; goal take-back returns
   assert.equal(L.pouch(r), pouch0);
   assert.equal(L.coverOverspends(r, '2026-01-02'), r);
 });
+
+test('taking shells out of a goal can make the newest purchases go away', async () => {
+  const L = await import('./logic.ts');
+  let d = { ledger: [{ id: 'i', date: '2026-01-01', kind: 'income', amount: 100 }], goals: [{ id: 'g', name: 'G', emoji: 'x', target: 500, deadline: '2027-01-01', createdOn: '2026-01-01', bonusPaid: false }], bills: [], envelopes: [], txns: [], bonusPearls: 0, contributedTotal: 0, ownedDecor: [], placed: [], pearlsSpent: 0, thriftPearls: {} };
+  d = L.contribute(d, 'g', 50, '2026-01-02').data; // 10 pearls
+  d = L.buyDecor(d, 'coral', 2).data;
+  d = L.buyDecor(d, 'f-clown', 3).data;
+  d = L.buyDecor(d, 'f-turtle', 5).data; // spent 10
+  const back = L.contribute(d, 'g', -30, '2026-01-03'); // 4 pearls left, spent 10
+  const r = L.loseItemsForDeficit(back.data, (id) => ({ coral: 2, 'f-clown': 3, 'f-turtle': 5 }[id]));
+  assert.deepEqual(r.lost, ['f-turtle', 'f-clown']);
+  assert.equal(r.data.pearlsSpent, 2);
+  assert.deepEqual(r.data.ownedDecor, ['coral']);
+});

@@ -7,7 +7,7 @@ import { Bar, Btn, Card, DateField, EmojiBadge, EmojiPicker, ErrorText, Field, S
 import { fmtMoney, goalPlan, goalSaved, pearlsAvailable, pouch, todayStr } from './logic';
 import { C } from './theme';
 import { confirmDestructive } from './ui';
-import { notify } from './ui';
+import { lostMessage, notify } from './ui';
 
 const STATUS = {
   done: { text: 'Complete! 🎉', color: C.mintDeep },
@@ -50,6 +50,7 @@ export default function Goals() {
     setPut(null);
     setAmt('');
     setErr('');
+    if (r.lost && r.lost.length) notify('Pearls taken back', lostMessage(r.lost));
     if (r.completed) notify('Goal reached! 🎉', 'The otter earned 10 bonus pearls. Visit the shop to decorate!');
   };
   const pg = data.goals.find((g) => g.id === put);
@@ -121,7 +122,7 @@ export default function Goals() {
         <ErrorText>{err}</ErrorText>
         <Btn label="Save these shells" onPress={() => contribute(1)} />
         <Btn label="Take back to pouch" tone="soft" onPress={() => contribute(-1)} />
-        <T v="tiny">Taking shells back also takes back the pearls they earned.</T>
+        <T v="tiny">Taking shells back also takes back the pearls they earned. If you already spent those pearls, your newest friend goes home or decoration breaks, and you buy it again with pearls.</T>
       </Sheet>
       <DecorSheet visible={shop} onClose={() => setShop(false)} />
     </ScrollView>

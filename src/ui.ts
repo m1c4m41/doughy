@@ -21,3 +21,6 @@ export function confirmDestructive(
     ]);
   }
 }
+
+export const lostMessage = (lost: { name: string; friend: boolean }[]) =>
+  lost.map((x) => (x.friend ? `Your ${x.name} swam home.` : `Your ${x.name} broke.`)).join(' ') + ' Taking those shells back took the pearls that paid for them. Buy them again or invite them back with pearls.';

@@ -1,6 +1,8 @@
 // The app's one source of truth, saved in this browser's localStorage.
 // (The old Expo-Go/SQLite path is gone: the app is a web app now.)
 import { useSyncExternalStore } from 'react';
+import { DECOR } from './art';
+import { FRIENDS } from './friends';
 import * as L from './logic';
 import { MAX_PLACED, STARTER_ENVELOPES, isFriend } from './types';
 import type { AppData, Bill, Envelope, Frequency, Goal, Income, IncomeFrequency, LedgerEntry, SyncTxn, Txn } from './types';
@@ -288,10 +290,14 @@ export function saveGoal(p: { id?: string; name: string; emoji: string; target: 
   set({ ...data, goals: existing ? data.goals.map((g) => (g.id === goal.id ? goal : g)) : [...data.goals, goal] });
   return { ok: true };
 }
-export function contributeToGoal(id: string, amount: number): Ok & { completed?: boolean } {
+export function contributeToGoal(id: string, amount: number): Ok & { completed?: boolean; lost?: { name: string; friend: boolean }[] } {
   const r = L.contribute(data, id, amount, today());
-  const res = apply(r);
-  return r.ok ? { ...res, completed: r.extra?.completed === true } : res;
+  if (!r.ok) return r;
+  const costOf = (x: string) => FRIENDS.find((f) => f.id === x)?.cost ?? DECOR.find((d) => d.id === x)?.cost ?? 0;
+  const nameOf = (x: string) => FRIENDS.find((f) => f.id === x)?.name ?? DECOR.find((d) => d.id === x)?.name ?? 'Something';
+  const { data: after, lost } = L.loseItemsForDeficit(r.data, costOf);
+  set(after);
+  return { ok: true, completed: r.extra?.completed === true, lost: lost.map((x) => ({ name: nameOf(x), friend: isFriend(x) })) };
 }
 export function removeGoal(id: string) {
   set(L.closeGoal(data, id, today()));

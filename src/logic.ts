@@ -406,6 +406,24 @@ export function buyDecor(data: AppData, decorId: string, cost: number): Result {
   return { ok: true, data: next };
 }
 
+/**
+ * If pearls were taken back (shells pulled out of a goal) and the otter has now spent more than it has,
+ * the most recent purchases are lost: friends go home and decorations break. They can be bought again.
+ */
+export function loseItemsForDeficit(data: AppData, costOf: (id: string) => number): { data: AppData; lost: string[] } {
+  let next = data;
+  const lost: string[] = [];
+  while (next.pearlsSpent > pearlsEarned(next) && next.ownedDecor.length > 0) {
+    const id = next.ownedDecor[next.ownedDecor.length - 1];
+    const owned = next.ownedDecor.slice(0, -1);
+    let seen = 0;
+    const placed = next.placed.filter((p) => p.id !== id || ++seen <= owned.filter((o) => o === id).length);
+    next = { ...next, ownedDecor: owned, placed, pearlsSpent: Math.max(0, next.pearlsSpent - costOf(id)) };
+    lost.push(id);
+  }
+  return { data: next, lost };
+}
+
 /** Stand a decoration from the bag in the city. Up to MAX_PLACED at a time. */
 export function placeDecor(data: AppData, decorId: string, x: number, y: number): AppData {
   if (isFriend(decorId) || bagCount(data, decorId) <= 0 || data.placed.length >= MAX_PLACED) return data;
