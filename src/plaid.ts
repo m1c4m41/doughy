@@ -235,9 +235,50 @@ async function syncItem(item: Item) {
   return res;
 }
 
+const LAST_KEY = 'budget.plaid.last';
+let syncing = false;
+export function lastSyncInfo(): { at: number; msg: string } | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null');
+    return v && typeof v.at === 'number' ? v : null;
+  } catch {
+    return null;
+  }
+}
+const noteSync = (msg: string) => {
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify({ at: Date.now(), msg }));
+  } catch {}
+};
+
+/** Quiet background refresh: runs when the app opens or comes back, at most every 5 minutes. Returns null when it skipped. */
+export async function autoSync(): Promise<string | null> {
+  if (syncing || !getItems().length) return null;
+  const last = lastSyncInfo();
+  if (last && Date.now() - last.at < 5 * 60 * 1000) return null;
+  try {
+    return await syncAll();
+  } catch (e) {
+    noteSync(`Auto-sync failed: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}
+
 export async function syncAll(): Promise<string> {
   const items = getItems();
   if (!items.length) throw new Error('No bank connected yet.');
+  if (syncing) throw new Error('A sync is already running.');
+  syncing = true;
+  try {
+    const msg = await syncAllItems(items);
+    noteSync(msg);
+    return msg;
+  } finally {
+    syncing = false;
+  }
+}
+
+async function syncAllItems(items: Item[]): Promise<string> {
   let added = 0;
   let updated = 0;
   let removed = 0;

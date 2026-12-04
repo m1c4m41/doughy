@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { connectBank, getConfig, linkedCount, saveConfig, syncAll, testConnection } from './plaid';
+import { connectBank, getConfig, linkedCount, saveConfig, lastSyncInfo, syncAll, testConnection } from './plaid';
 
 export default function BankSync({ onChanged }: { onChanged: () => void }) {
   const [url, setUrl] = useState(getConfig().url);
@@ -68,6 +68,10 @@ export default function BankSync({ onChanged }: { onChanged: () => void }) {
         <Text style={styles.buttonText}>Sync now</Text>
       </Pressable>
       {status ? <Text style={styles.muted}>{status}</Text> : null}
+      {(() => {
+        const l = lastSyncInfo();
+        return linked && l ? <Text style={styles.muted}>Last sync {new Date(l.at).toLocaleString()}: {l.msg}. It also syncs by itself when you open the app.</Text> : null;
+      })()}
     </View>
   );
 }

@@ -14,7 +14,7 @@ import Whale from './src/Whale';
 import { getData, processToday, useData } from './src/db';
 import { T } from './src/kit';
 import { notify } from './src/ui';
-import { resumeOAuth, returningFromBank } from './src/plaid';
+import { autoSync, resumeOAuth, returningFromBank } from './src/plaid';
 import { C } from './src/theme';
 
 type Tab = 'home' | 'envelopes' | 'whale' | 'goals' | 'notebook';
@@ -57,8 +57,15 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueKey, data.txns]);
 
+  // Bank transactions refresh quietly when you open the app or come back to it.
+  useEffect(() => {
+    if (unlocked && data.onboarded) autoSync();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocked, data.onboarded]);
+
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active' && unlocked) autoSync();
       if (s === 'active' && unlocked && lastRun.current !== new Date().toDateString()) runDue();
     });
     return () => sub.remove();
