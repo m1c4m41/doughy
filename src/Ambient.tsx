@@ -110,6 +110,7 @@ type MoveCfg = {
   bob: number; // gentle up-and-down wobble in px
   pitch: number; // how much it tilts when swimming up or down (0 = never)
   vertical?: boolean; // jellies mostly rise and sink
+  shuffleDepth?: boolean; // now and then swaps between swimming behind and in front of the otter
   start?: (W: number, H: number) => [number, number];
 };
 
@@ -126,7 +127,7 @@ function Mover({ cfg, children }: { cfg: MoveCfg; children: ReactNode }) {
     const size = () => ({ W: par.offsetWidth || 360, H: par.offsetHeight || SCENE_H });
     const { W, H } = size();
     const [sx, sy] = cfg.start ? cfg.start(W, H) : [rand(0, W - cfg.w), rand(cfg.top * H, cfg.bottom * H - cfg.h)];
-    const s = { x: sx, y: sy, vx: 0, vy: 0, tx: sx, ty: sy, speed: rand(...cfg.slow), want: rand(...cfg.slow), dash: false, timer: rand(1, 4), face: Math.random() < 0.5 ? 1 : -1, rot: 0, t: Math.random() * 20, phase: Math.random() * 6.28 };
+    const s = { x: sx, y: sy, vx: 0, vy: 0, tx: sx, ty: sy, speed: rand(...cfg.slow), want: rand(...cfg.slow), dash: false, timer: rand(1, 4), face: Math.random() < 0.5 ? 1 : -1, rot: 0, depthTimer: rand(2, 12), t: Math.random() * 20, phase: Math.random() * 6.28 };
     const pick = (W: number, H: number) => {
       const lo = cfg.top * H;
       const hi = Math.max(lo, cfg.bottom * H - cfg.h);
@@ -134,6 +135,7 @@ function Mover({ cfg, children }: { cfg: MoveCfg; children: ReactNode }) {
       s.tx = cfg.vertical ? Math.min(W - cfg.w, Math.max(0, s.x + rand(-60, 60))) : rand(0, W - cfg.w);
     };
     pick(W, H);
+    if (cfg.shuffleDepth) el.style.zIndex = Math.random() < 0.5 ? '3' : '7'; // the otter is at 5
     let last = performance.now();
     let raf = 0;
     const frame = (now: number) => {
@@ -141,6 +143,13 @@ function Mover({ cfg, children }: { cfg: MoveCfg; children: ReactNode }) {
       last = now;
       const { W, H } = size();
       s.t += dt;
+      if (cfg.shuffleDepth) {
+        s.depthTimer -= dt;
+        if (s.depthTimer <= 0) {
+          s.depthTimer = rand(4, 16);
+          el.style.zIndex = Math.random() < 0.5 ? '3' : '7';
+        }
+      }
       s.timer -= dt;
       if (s.timer <= 0) {
         s.dash = !s.dash;
@@ -174,7 +183,7 @@ function Mover({ cfg, children }: { cfg: MoveCfg; children: ReactNode }) {
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return createElement('div', { ref, style: { position: 'absolute', left: 0, top: 0, width: cfg.w, height: cfg.h, pointerEvents: 'none', willChange: 'transform' } }, children);
+  return createElement('div', { ref, style: { position: 'absolute', left: 0, top: 0, width: cfg.w, height: cfg.h, pointerEvents: 'none', willChange: 'transform', zIndex: 5 } }, children);
 }
 
 /** The sea friends the otter bought. They swim in front of the otter. */
@@ -201,6 +210,7 @@ export function Swimmers() {
           bob: jelly ? 6 : 3,
           pitch: jelly ? 0 : f.id === 'f-seahorse' ? 6 : 16,
           vertical: jelly || f.id === 'f-seahorse',
+          shuffleDepth: true,
         };
         return (
           <Mover key={`${f.id}-${k}`} cfg={cfg}>
