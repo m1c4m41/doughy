@@ -1,9 +1,9 @@
 // Living water: fish, jellies, a turtle, a far-off whale, kelp and drifting sparkles.
 // Animated with CSS keyframes (web only), so it stays smooth and cheap.
-import React, { createElement, ReactNode, useEffect } from 'react';
+import React, { createElement, ReactNode, useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Whale } from './art';
+import { SCENE_H, Whale } from './art';
 import { useData } from './db';
 import { FRIENDS } from './friends';
 import { todayStr } from './logic';
@@ -35,16 +35,6 @@ function useStyles() {
 type Box = Record<string, string | number>;
 function box(style: Box, children?: ReactNode) {
   return createElement('div', { style: { position: 'absolute', pointerEvents: 'none', ...style } }, children);
-}
-
-/** Crosses the whole scene again and again, bobbing as it goes. */
-function Swimmer({ top, dir, dur, delay, size, children }: { top: string; dir: 'r' | 'l'; dur: number; delay: number; size: number; children: ReactNode }) {
-  const inner = createElement(
-    'div',
-    { style: { width: size, animation: `dg-bob ${3 + (size % 3)}s ease-in-out ${delay % 2}s infinite alternate`, transform: dir === 'l' ? undefined : undefined } },
-    createElement('div', { style: { transform: dir === 'l' ? 'scaleX(-1)' : undefined } }, children)
-  );
-  return box({ top, left: 0, width: '100%', animation: `dg-${dir} ${dur}s linear ${-delay}s infinite` }, inner);
 }
 
 function Sparkle({ left, bottom, dur, delay, size, bubble }: { left: string; bottom: string; dur: number; delay: number; size: number; bubble?: boolean }) {
@@ -85,22 +75,6 @@ export function Ambient() {
       {box({ left: 0, top: 0, width: '100%', height: '100%', animation: 'dg-pulse 7s ease-in-out infinite', background: 'radial-gradient(ellipse at 40% -10%, rgba(255,255,255,.28), rgba(255,255,255,0) 60%)' })}
       <Kelp side="left" h="46%" c1="#79D6A6" c2="#5CBF92" delay={0} />
       <Kelp side="right" h="52%" c1="#6FD0B4" c2="#9BE6C4" delay={1.4} />
-      {/* friends the otter bought */}
-      {data.ownedDecor.flatMap((id, k) => {
-        const f = FRIENDS.find((x) => x.id === id);
-        return f ? [{ f, k }] : [];
-      }).map(({ f, k }, i) => {
-        let h = 0;
-        for (const ch of `${f.id}${k}`) h = (h * 31 + ch.charCodeAt(0)) % 997;
-        const top = 12 + (h % 55);
-        return (
-          <Swimmer key={`${f.id}-${k}`} top={`${top}%`} dir={i % 2 === 0 ? 'r' : 'l'} dur={22 + (h % 24)} delay={(h % 20) + i * 3} size={f.size}>
-            <Svg width={f.size} height={(f.size * f.h) / f.w} viewBox={`0 0 ${f.w} ${f.h}`}>
-              <f.Art />
-            </Svg>
-          </Swimmer>
-        );
-      })}
       {/* bubbles and sparkles */}
       <Sparkle left="10%" bottom="6%" dur={9} delay={0} size={9} bubble />
       <Sparkle left="26%" bottom="4%" dur={12} delay={4} size={6} bubble />
@@ -121,4 +95,140 @@ export function Floaty({ children }: { children: ReactNode }) {
   useStyles();
   if (Platform.OS !== 'web') return <>{children}</>;
   return createElement('div', { style: { animation: 'dg-otter 3.4s ease-in-out infinite', pointerEvents: 'none' } }, children);
+}
+
+// ---------- swimming: friends and the otter wander on their own ----------
+
+type MoveCfg = {
+  w: number; // element size in px
+  h: number;
+  slow: [number, number]; // cruising speed range, px/s
+  dash: [number, number]; // sudden burst speed range
+  top: number; // how high it may go (fraction of the scene height)
+  bottom: number; // how low (fraction of the scene height, for the bottom edge)
+  faces: 1 | -1; // which way the art is drawn: 1 = right, -1 = left
+  bob: number; // gentle up-and-down wobble in px
+  pitch: number; // how much it tilts when swimming up or down (0 = never)
+  vertical?: boolean; // jellies mostly rise and sink
+  start?: (W: number, H: number) => [number, number];
+};
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+/** Moves its child around the scene: slow, then a sudden dash, up and down, always facing where it swims. */
+function Mover({ cfg, children }: { cfg: MoveCfg; children: ReactNode }) {
+  useStyles();
+  const ref = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = ref.current as HTMLElement | null;
+    if (!el || !el.parentElement) return;
+    const par = el.parentElement;
+    const size = () => ({ W: par.offsetWidth || 360, H: par.offsetHeight || SCENE_H });
+    const { W, H } = size();
+    const [sx, sy] = cfg.start ? cfg.start(W, H) : [rand(0, W - cfg.w), rand(cfg.top * H, cfg.bottom * H - cfg.h)];
+    const s = { x: sx, y: sy, vx: 0, vy: 0, tx: sx, ty: sy, speed: rand(...cfg.slow), want: rand(...cfg.slow), dash: false, timer: rand(1, 4), face: Math.random() < 0.5 ? 1 : -1, rot: 0, t: Math.random() * 20, phase: Math.random() * 6.28 };
+    const pick = (W: number, H: number) => {
+      const lo = cfg.top * H;
+      const hi = Math.max(lo, cfg.bottom * H - cfg.h);
+      s.ty = rand(lo, hi);
+      s.tx = cfg.vertical ? Math.min(W - cfg.w, Math.max(0, s.x + rand(-60, 60))) : rand(0, W - cfg.w);
+    };
+    pick(W, H);
+    let last = performance.now();
+    let raf = 0;
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const { W, H } = size();
+      s.t += dt;
+      s.timer -= dt;
+      if (s.timer <= 0) {
+        s.dash = !s.dash;
+        s.timer = s.dash ? rand(0.5, 1.1) : rand(2, 5);
+        s.want = s.dash ? rand(...cfg.dash) : rand(...cfg.slow);
+      }
+      // speeding up is sudden, slowing down is gradual
+      s.speed += (s.want - s.speed) * Math.min(1, dt * (s.want > s.speed ? 7 : 1.4));
+      let dx = s.tx - s.x;
+      let dy = s.ty - s.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 14) pick(W, H);
+      else {
+        dx /= d;
+        dy /= d;
+      }
+      const k = Math.min(1, dt * 2.5);
+      s.vx += (dx * s.speed - s.vx) * k;
+      s.vy += (dy * s.speed * (cfg.vertical ? 1.2 : 0.8) - s.vy) * k;
+      s.x = Math.min(W - cfg.w, Math.max(0, s.x + s.vx * dt));
+      s.y = Math.min(Math.max(cfg.top * H, cfg.bottom * H - cfg.h), Math.max(cfg.top * H, s.y + s.vy * dt));
+      if (Math.abs(s.vx) > 4) s.face += ((s.vx > 0 ? 1 : -1) - s.face) * Math.min(1, dt * 8); // turns around quickly
+      const wob = Math.sin(s.t * (5 + s.speed * 0.12) + s.phase) * Math.min(4, 1 + s.speed * 0.04);
+      const tilt = cfg.pitch ? Math.max(-1, Math.min(1, Math.atan2(s.vy, Math.max(24, Math.abs(s.vx))) / 0.5)) * cfg.pitch : 0;
+      s.rot += (tilt * (s.face >= 0 ? 1 : -1) - s.rot) * Math.min(1, dt * 4);
+      const bob = Math.sin(s.t * 1.7 + s.phase) * cfg.bob;
+      el.style.transform = `translate(${s.x.toFixed(1)}px, ${(s.y + bob).toFixed(1)}px) rotate(${(s.rot + (cfg.pitch ? wob : 0)).toFixed(2)}deg) scaleX(${(s.face * cfg.faces).toFixed(3)})`;
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return createElement('div', { ref, style: { position: 'absolute', left: 0, top: 0, width: cfg.w, height: cfg.h, pointerEvents: 'none', willChange: 'transform' } }, children);
+}
+
+/** The sea friends the otter bought. They swim in front of the otter. */
+export function Swimmers() {
+  const data = useData();
+  if (Platform.OS !== 'web') return null;
+  return (
+    <>
+      {data.ownedDecor.flatMap((id, k) => {
+        const f = FRIENDS.find((x) => x.id === id);
+        return f ? [{ f, k }] : [];
+      }).map(({ f, k }) => {
+        const h = (f.size * f.h) / f.w;
+        const jelly = f.id === 'f-jelly';
+        const big = f.size > 100;
+        const cfg: MoveCfg = {
+          w: f.size,
+          h,
+          slow: jelly ? [6, 12] : big ? [12, 22] : [14, 26],
+          dash: jelly ? [28, 40] : big ? [55, 85] : [70, 115],
+          top: 0.06,
+          bottom: 0.74,
+          faces: f.faces ?? 1,
+          bob: jelly ? 6 : 3,
+          pitch: jelly ? 0 : f.id === 'f-seahorse' ? 6 : 16,
+          vertical: jelly || f.id === 'f-seahorse',
+        };
+        return (
+          <Mover key={`${f.id}-${k}`} cfg={cfg}>
+            <Svg width={f.size} height={h} viewBox={`0 0 ${f.w} ${f.h}`}>
+              <f.Art />
+            </Svg>
+          </Mover>
+        );
+      })}
+    </>
+  );
+}
+
+/** The otter swims around the scene too, but never leaves the frame. */
+export function SwimmingOtter({ size, children }: { size: number; children: ReactNode }) {
+  const h = Math.round((size * 182) / 356);
+  const cfg: MoveCfg = {
+    w: size,
+    h,
+    slow: [8, 16],
+    dash: [34, 52],
+    top: 0.04,
+    bottom: 0.8,
+    faces: 1,
+    bob: 5,
+    pitch: 9,
+    start: (W, H) => [(W - size) / 2, ((298 - 74) / SCENE_H) * H],
+  };
+  if (Platform.OS !== 'web') return <>{children}</>;
+  return <Mover cfg={cfg}>{children}</Mover>;
 }

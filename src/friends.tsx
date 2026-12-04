@@ -25,7 +25,7 @@ const Soft = ({ cx, cy, rx, ry }: { cx: number; cy: number; rx: number; ry: numb
 );
 
 type Art = () => React.ReactElement;
-export type Friend = { id: string; name: string; cost: number; w: number; h: number; size: number; Art: Art };
+export type Friend = { id: string; name: string; cost: number; w: number; h: number; size: number; Art: Art; faces?: 1 | -1 }; // faces: which way the art is drawn (default right, -1 = left)
 
 const Clown: Art = () => (
   <G>
@@ -223,9 +223,9 @@ export const FRIENDS: Friend[] = [
   { id: 'f-jelly', name: 'Jellyfish', cost: 6, w: 50, h: 70, size: 40, Art: Jelly },
   { id: 'f-octopus', name: 'Octopus', cost: 10, w: 68, h: 72, size: 56, Art: Octopus },
   { id: 'f-turtle', name: 'Sea Turtle', cost: 12, w: 90, h: 56, size: 84, Art: Turtle },
-  { id: 'f-manta', name: 'Manta Ray', cost: 14, w: 120, h: 66, size: 110, Art: Manta },
-  { id: 'f-dolphin', name: 'Dolphin', cost: 18, w: 118, h: 64, size: 110, Art: Dolphin },
-  { id: 'f-narwhal', name: 'Narwhal', cost: 22, w: 140, h: 62, size: 130, Art: Narwhal },
+  { id: 'f-manta', name: 'Manta Ray', cost: 14, w: 120, h: 66, size: 110, Art: Manta, faces: -1 },
+  { id: 'f-dolphin', name: 'Dolphin', cost: 18, w: 118, h: 64, size: 110, Art: Dolphin, faces: -1 },
+  { id: 'f-narwhal', name: 'Narwhal', cost: 22, w: 140, h: 62, size: 130, Art: Narwhal, faces: -1 },
 ];
 
 export const friendById = (id: string) => FRIENDS.find((f) => f.id === id);

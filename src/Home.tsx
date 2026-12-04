@@ -1,9 +1,9 @@
 // The underwater city: otter, decorations, pouch, envelopes, upcoming whale visits.
 import { useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, View } from 'react-native';
+import { PanResponder, Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Ellipse, G } from 'react-native-svg';
 import { DecorIcon, Otter, Pearl, SCENE_H, SCENE_W, SceneBackdrop, Shell, decorById, sandScale } from './art';
-import { Ambient, Floaty } from './Ambient';
+import { Ambient, Floaty, SwimmingOtter, Swimmers } from './Ambient';
 import DecorSheet from './Decor';
 import { lostMessage, notify } from './ui';
 import { addCash, adjustPouch, allocateToEnvelope, contributeToGoal, movePlacedItem, placeDecorItem, removePlacedItem, reserveForWhale, useData } from './db';
@@ -94,12 +94,19 @@ export function Scene({ editing = false, selected = null, onSelect }: { editing?
           );
         })}
       </Svg>
-      {/* the otter sits on top of the rock */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: '50%', marginLeft: -80, top: `${((298 - 74) / SCENE_H) * 100}%` }}>
-        <Floaty>
+      {/* the otter swims around the city, staying inside the frame */}
+      {Platform.OS === 'web' ? (
+        <SwimmingOtter size={160}>
+          <Floaty>
+            <Otter size={160} bag />
+          </Floaty>
+        </SwimmingOtter>
+      ) : (
+        <View pointerEvents="none" style={{ position: 'absolute', left: '50%', marginLeft: -80, top: `${((298 - 74) / SCENE_H) * 100}%` }}>
           <Otter size={160} bag />
-        </Floaty>
-      </View>
+        </View>
+      )}
+      <Swimmers />
       {editing ? <View {...pan.panHandlers} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, touchAction: 'none' } as object} /> : null}
     </View>
   );
