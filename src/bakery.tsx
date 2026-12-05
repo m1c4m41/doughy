@@ -585,8 +585,6 @@ export function SceneBackdrop({ theme, recipes = [] }: { theme: ThemeDef | strin
       ))}
       <Ellipse cx={297} cy={252} rx={52} ry={34} fill={`url(#${k('fire')})`} />
       <Path d="M268 272 L268 242 Q268 214 297 214 Q326 214 326 242 L326 272 Z" fill="#2E1810" />
-      <Path d="M281 272 Q277 252 288 243 Q288 256 296 250 Q299 242 306 235 Q315 252 312 272 Z" fill="#FF8A3D" />
-      <Path d="M289 272 Q288 260 296 256 Q300 262 304 258 Q308 266 306 272 Z" fill="#FFD35A" />
       <Rect x={262} y={266} width={70} height={6} rx={3} fill="#5C3A28" />
 
       {/* kitchen floor */}

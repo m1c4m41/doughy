@@ -12,6 +12,8 @@ const CSS = `
 @keyframes bk-flicker { 0%, 100% { opacity: .6; transform: scale(1); } 35% { opacity: .95; transform: scale(1.07); } 70% { opacity: .7; transform: scale(.96); } }
 @keyframes bk-mote { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: .85; } 100% { transform: translate(16px, -70px); opacity: 0; } }
 @keyframes bk-bob { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-6px) rotate(1deg); } }
+@keyframes bk-flame1 { 0%,100% { transform: scale(1,1) skewX(0deg); } 20% { transform: scale(.94,1.1) skewX(7deg); } 45% { transform: scale(1.05,.9) skewX(-6deg); } 70% { transform: scale(.97,1.14) skewX(5deg); } }
+@keyframes bk-flame2 { 0%,100% { transform: scale(1,1) skewX(0deg); } 30% { transform: scale(1.08,.86) skewX(-9deg); } 60% { transform: scale(.9,1.2) skewX(8deg); } }
 @keyframes bk-pop { 0% { transform: translateX(-50%) scale(.4); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 `;
 
@@ -85,11 +87,11 @@ function Bubble({ children, dy = -8, wide = false }: { children?: ReactNode; dy?
 
 type Step = { x: number; y: number; pose: Pose; emoji: string; label: string; secs: [number, number] };
 const PLAN: Step[] = [
-  { x: 92, y: 342, pose: 'knead', emoji: '🍞', label: 'kneading', secs: [7, 10] },
+  { x: 92, y: 330, pose: 'knead', emoji: '🍞', label: 'kneading', secs: [7, 10] },
   { x: 176, y: 352, pose: 'idle', emoji: '🥐', label: 'boxing treats', secs: [3, 4.5] },
   { x: 236, y: 344, pose: 'bake', emoji: '🥖', label: 'baking', secs: [5, 7] },
   { x: 236, y: 344, pose: 'fire', emoji: '🔥', label: 'firing the oven', secs: [5, 7] },
-  { x: 140, y: 330, pose: 'idle', emoji: '🎶', label: '', secs: [2, 3] },
+  { x: 200, y: 348, pose: 'idle', emoji: '🎶', label: '', secs: [2, 3] },
 ];
 
 function BakerOtter({ idle }: { idle?: boolean }) {
@@ -108,7 +110,7 @@ function BakerOtter({ idle }: { idle?: boolean }) {
     const a = outer.current as HTMLElement | null;
     const b = inner.current as HTMLElement | null;
     if (!a || !b) return;
-    const s = { i: 0, x: PLAN[0].x, y: PLAN[0].y, mode: 'at' as 'at' | 'walk', timer: rand(...PLAN[0].secs), face: 1, t: 0, want: 1, rot: 0 };
+    const s = { i: 0, x: PLAN[0].x, y: PLAN[0].y, mode: 'at' as 'at' | 'walk', timer: rand(...PLAN[0].secs), path: [] as { x: number; y: number }[], face: 1, t: 0, want: 1, rot: 0 };
     let last = performance.now();
     let raf = 0;
     const place = (bob: number, rot: number) => {
@@ -132,8 +134,11 @@ function BakerOtter({ idle }: { idle?: boolean }) {
         s.want = 1;
         s.timer -= dt;
         if (s.timer <= 0) {
+          const from = PLAN[s.i];
           s.i = (s.i + 1) % PLAN.length;
           const nx = PLAN[s.i];
+          // the prep island sits mid-floor: step round its right end to get behind or in front of it
+          s.path = from.pose === 'knead' || nx.pose === 'knead' ? [{ x: 196, y: 330 }] : [];
           s.mode = 'walk';
           setPose('idle');
           setSay(nx.pose === 'idle' && !nx.label ? { emoji: nx.emoji, label: '' } : null);
@@ -141,8 +146,10 @@ function BakerOtter({ idle }: { idle?: boolean }) {
         bob = Math.sin(s.t * 2.2) * -1.5;
       } else {
         const tg = PLAN[s.i];
-        const dx = tg.x - s.x;
-        const dy = tg.y - s.y;
+        const wp = s.path[0];
+        const goal = wp ?? tg;
+        const dx = goal.x - s.x;
+        const dy = goal.y - s.y;
         const d = Math.hypot(dx, dy);
         const arrive = d < 3;
         if (!arrive) {
@@ -152,6 +159,8 @@ function BakerOtter({ idle }: { idle?: boolean }) {
           if (Math.abs(dx) > 4) s.want = dx > 0 ? 1 : -1;
           bob = -Math.abs(Math.sin(s.t * 9)) * 4;
           rot = Math.sin(s.t * 9) * 3.2;
+        } else if (wp) {
+          s.path.shift();
         } else {
           s.mode = 'at';
           s.timer = rand(...tg.secs);
@@ -180,6 +189,7 @@ function BakerOtter({ idle }: { idle?: boolean }) {
 // ---------- the customers ----------
 
 const SPOTS = [34, 92, 150, 208, 266, 324];
+const sizeOf = (i: number) => 74 + ((i * 11) % 5) * 4;
 
 function Customer({ i, recipes }: { i: number; recipes: React.MutableRefObject<string[]> }) {
   const outer = useRef<HTMLElement | null>(null);
@@ -199,7 +209,7 @@ function Customer({ i, recipes }: { i: number; recipes: React.MutableRefObject<s
     if (!a || !b) return;
     const spot = SPOTS[(i * 5) % SPOTS.length] + (i >= SPOTS.length ? 22 : 0);
     const lane = SHOP_FLOOR.minY + ((i * 7) % 4) * 8;
-    const SIZE = 50;
+    const SIZE = sizeOf(i);
     const H = (SIZE * 120) / 92;
     const s = { x: -70, y: lane, mode: 'away' as 'away' | 'in' | 'buy' | 'out', timer: rand(0.5, 3) + i * 1.8, side: 1, t: rand(0, 9), phase: 0 };
     let last = performance.now();
@@ -272,11 +282,11 @@ function Customer({ i, recipes }: { i: number; recipes: React.MutableRefObject<s
 
   return createElement(
     'div',
-    { ref: outer, style: { position: 'absolute', left: 0, top: 0, width: 50, pointerEvents: 'none', willChange: 'transform' } },
+    { ref: outer, style: { position: 'absolute', left: 0, top: 0, width: sizeOf(i), pointerEvents: 'none', willChange: 'transform' } },
     wish
       ? createElement(Bubble, { key: wish.done ? 'done' : 'want', dy: -34 }, wish.done ? createElement('span', { style: { color: '#E8445A', fontSize: 20, lineHeight: '30px' } }, '♥') : createElement(RecipeIcon, { id: wish.id, size: 38 }))
       : null,
-    createElement('div', { ref: inner, style: { width: 50 } }, createElement(Animal, { sp, size: 50, beat }))
+    createElement('div', { ref: inner, style: { width: sizeOf(i) } }, createElement(Animal, { sp, size: sizeOf(i), beat }))
   );
 }
 
@@ -298,6 +308,19 @@ export function Bakery() {
     box({ left: 262, top: 206, width: 70, height: 66, borderRadius: 40, background: 'radial-gradient(circle, rgba(255,170,60,.7), rgba(255,170,60,0) 70%)', animation: 'bk-flicker 1.7s ease-in-out infinite' }),
     [0, 1, 2].map((k) => box({ left: 291 + k * 6, top: 132, width: 12, height: 12, borderRadius: 12, background: 'rgba(255,255,255,.8)', animation: `bk-steam 3.6s ease-out ${k * 1.2}s infinite` }, undefined, `st${k}`)),
     [0, 1, 2, 3, 4].map((k) => box({ left: 30 + k * 62, top: 190 + (k % 2) * 30, width: 4, height: 4, borderRadius: 4, background: 'rgba(255,255,255,.9)', boxShadow: '0 0 6px rgba(255,255,255,.8)', animation: `bk-mote ${7 + k}s linear ${k * 1.3}s infinite` }, undefined, `mo${k}`)),
+    // living flames in the oven mouth (same shape as the painted ones, now swaying)
+    box({ left: 262, top: 214, width: 70, height: 52, zIndex: 60 },
+      createElement('svg', { width: 70, height: 52, viewBox: '262 214 70 52', style: { display: 'block', overflow: 'visible' } },
+        createElement('g', { style: { transformBox: 'fill-box', transformOrigin: '50% 100%', animation: 'bk-flame1 .9s ease-in-out infinite' } },
+          createElement('path', { d: 'M281 272 Q277 252 288 243 Q288 256 296 250 Q299 242 306 235 Q315 252 312 272 Z', fill: '#FF8A3D' })),
+        createElement('g', { style: { transformBox: 'fill-box', transformOrigin: '50% 100%', animation: 'bk-flame2 .6s ease-in-out infinite' } },
+          createElement('path', { d: 'M289 272 Q288 260 296 256 Q300 262 304 258 Q308 266 306 272 Z', fill: '#FFD35A' })))),
+    // the prep table the otter kneads on (in front of the otter's legs)
+    box({ left: 26, top: 304, width: 134, height: 40, zIndex: 338, background: 'linear-gradient(#F3E2C2 0 6px, #C9803F 6px)', borderRadius: '8px 8px 4px 4px', boxShadow: '0 4px 6px rgba(80,40,10,.3)', overflow: 'hidden' },
+      createElement(React.Fragment, null,
+        box({ left: 0, top: 0, width: 134, height: 9, background: 'repeating-conic-gradient(#E0513F 0 25%, #FFF6E6 0 50%) 0 0 / 14px 14px', opacity: 0.95 }, undefined, 'cl'),
+        box({ left: 8, top: 14, width: 54, height: 22, borderRadius: 5, background: '#B26C30', boxShadow: 'inset 0 0 0 2px #8E5424' }, undefined, 'd1'),
+        box({ left: 72, top: 14, width: 54, height: 22, borderRadius: 5, background: '#B26C30', boxShadow: 'inset 0 0 0 2px #8E5424' }, undefined, 'd2'))),
     createElement(BakerOtter, { key: 'otter' }),
     Array.from({ length: n }, (_, i) => createElement(Customer, { key: `c${i}`, i, recipes })),
     rentDay
