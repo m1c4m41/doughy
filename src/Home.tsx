@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg from 'react-native-svg';
 import { Fish, Otter, Seashell } from './art';
 import { Bakery } from './Ambient';
-import { SCENE_H, SCENE_W, SceneBackdrop } from './bakery';
+import { SCENE_H, SCENE_W, SceneBackdrop, useSold } from './bakery';
 import ShopSheet from './Decor';
 import { lostMessage, notify } from './ui';
 import { addCash, adjustPouch, allocateToEnvelope, contributeToGoal, reserveForWhale, useData } from './db';
@@ -14,10 +14,11 @@ import { C } from './theme';
 
 export function Scene() {
   const data = useData();
+  const sold = useSold();
   return (
     <View style={{ width: '100%', aspectRatio: SCENE_W / SCENE_H, borderRadius: 26, overflow: 'hidden', backgroundColor: C.waterTop }}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${SCENE_W} ${SCENE_H}`} style={{ position: 'absolute' }}>
-        <SceneBackdrop theme={data.theme} recipes={ownedRecipes(data)} />
+        <SceneBackdrop theme={data.theme} recipes={ownedRecipes(data)} sold={sold} />
       </Svg>
       {Platform.OS === 'web' ? (
         <Bakery />

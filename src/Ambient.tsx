@@ -2,8 +2,8 @@
 // Mr. Bear the landlord stops by on rent day, and the oven flickers. Web only (CSS and requestAnimationFrame).
 import React, { createElement, ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { Animal, Otter, Pose, SPECIES, MrBear } from './art';
-import { KITCHEN, RecipeIcon, SCENE_H, SCENE_W, SHOP_FLOOR } from './bakery';
+import { Animal, Fish, Otter, Pose, SPECIES, MrBear } from './art';
+import { CASE_SIZE, KITCHEN, RecipeIcon, SCENE_H, SCENE_W, SHOP_FLOOR, caseSlot, stock } from './bakery';
 import { useData } from './db';
 import { customerCount, ownedRecipes, savedTotal, todayStr } from './logic';
 
@@ -14,6 +14,8 @@ const CSS = `
 @keyframes bk-bob { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-6px) rotate(1deg); } }
 @keyframes bk-flame1 { 0%,100% { transform: scale(1,1) skewX(0deg); } 20% { transform: scale(.94,1.1) skewX(7deg); } 45% { transform: scale(1.05,.9) skewX(-6deg); } 70% { transform: scale(.97,1.14) skewX(5deg); } }
 @keyframes bk-flame2 { 0%,100% { transform: scale(1,1) skewX(0deg); } 30% { transform: scale(1.08,.86) skewX(-9deg); } 60% { transform: scale(.9,1.2) skewX(8deg); } }
+@keyframes bk-flyx { from { transform: translateX(0); } to { transform: translateX(var(--dx)); } }
+@keyframes bk-flyy { 0% { transform: translateY(0) scale(.7); opacity: 0; } 12% { opacity: 1; } 50% { transform: translateY(calc(var(--dy) * .5 - 30px)) scale(1); } 90% { opacity: 1; } 100% { transform: translateY(var(--dy)) scale(.75); opacity: 0; } }
 @keyframes bk-pop { 0% { transform: translateX(-50%) scale(.4); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 `;
 
@@ -55,11 +57,15 @@ function Stage({ children }: { children: ReactNode }) {
   return createElement('div', { ref, style: { position: 'absolute', left: 0, top: 0, width: SCENE_W, height: SCENE_H, transformOrigin: '0 0', pointerEvents: 'none' } }, children);
 }
 
-function Bubble({ children, dy = -8, wide = false }: { children?: ReactNode; dy?: number; wide?: boolean }) {
+function Bubble({ children, dy = -8, wide = false, onTap }: { children?: ReactNode; dy?: number; wide?: boolean; onTap?: () => void }) {
   return createElement(
     'div',
     {
+      onClick: onTap,
+      onPointerDown: onTap ? (e: { stopPropagation: () => void }) => e.stopPropagation() : undefined,
       style: {
+        pointerEvents: onTap ? 'auto' : 'none',
+        cursor: onTap ? 'pointer' : 'default',
         position: 'absolute',
         left: '50%',
         top: dy,
@@ -83,6 +89,31 @@ function Bubble({ children, dy = -8, wide = false }: { children?: ReactNode; dy?
   );
 }
 
+
+// ---------- little things that fly through the shop (pastries off the shelf, fish to the otter, fresh bakes) ----------
+
+type Fly = { k: number; kind: 'item' | 'fish'; id: string; x0: number; y0: number; x1: number; y1: number };
+const flySubs = new Set<(f: Fly) => void>();
+let flyKey = 0;
+const fly = (kind: Fly['kind'], id: string, x0: number, y0: number, x1: number, y1: number) => flySubs.forEach((f) => f({ k: ++flyKey, kind, id, x0, y0, x1, y1 }));
+/** The otter's current spot, so customers know where to send their fish. */
+const otterAt = { x: 200, y: 340 };
+const OVEN_MOUTH = { x: 297, y: 246 };
+
+/** One baking round: puts one pastry back in the case, or the whole lot if the case has been cleared out. */
+function bakeRound(shown: string[]) {
+  const missing = shown.filter((id) => stock.isSold(id));
+  if (!missing.length) return;
+  const batch = missing.length === shown.length ? missing : [missing[Math.floor(Math.random() * missing.length)]];
+  batch.forEach((id, n) => {
+    const slot = caseSlot(shown.indexOf(id));
+    setTimeout(() => {
+      fly('item', id, OVEN_MOUTH.x, OVEN_MOUTH.y, slot.x, slot.y);
+      setTimeout(() => stock.put(id), 800);
+    }, n * 160);
+  });
+}
+
 // ---------- the otter ----------
 
 type Step = { x: number; y: number; pose: Pose; emoji: string; label: string; secs: [number, number] };
@@ -94,7 +125,7 @@ const PLAN: Step[] = [
   { x: 200, y: 348, pose: 'idle', emoji: '🎶', label: '', secs: [2, 3] },
 ];
 
-function BakerOtter({ idle }: { idle?: boolean }) {
+function BakerOtter({ idle, shownRef }: { idle?: boolean; shownRef: React.MutableRefObject<string[]> }) {
   const outer = useRef<HTMLElement | null>(null);
   const inner = useRef<HTMLElement | null>(null);
   const [pose, setPose] = useState<Pose>('knead');
@@ -121,6 +152,8 @@ function BakerOtter({ idle }: { idle?: boolean }) {
       a.style.height = `${h}px`;
       a.style.transform = `translate(${(s.x - w / 2).toFixed(2)}px, ${(s.y - h * 0.95 + bob).toFixed(2)}px)`;
       a.style.zIndex = String(Math.round(s.y));
+      otterAt.x = s.x;
+      otterAt.y = s.y;
       b.style.transform = `rotate(${rot.toFixed(2)}deg) scaleX(${s.face.toFixed(3)})`;
       b.style.transformOrigin = '50% 90%';
     };
@@ -135,6 +168,7 @@ function BakerOtter({ idle }: { idle?: boolean }) {
         s.timer -= dt;
         if (s.timer <= 0) {
           const from = PLAN[s.i];
+          if (from.pose === 'bake') bakeRound(shownRef.current);
           s.i = (s.i + 1) % PLAN.length;
           const nx = PLAN[s.i];
           // the prep island sits mid-floor: step round its right end to get behind or in front of it
@@ -194,7 +228,8 @@ const sizeOf = (i: number) => 74 + ((i * 11) % 5) * 4;
 function Customer({ i, recipes }: { i: number; recipes: React.MutableRefObject<string[]> }) {
   const outer = useRef<HTMLElement | null>(null);
   const inner = useRef<HTMLElement | null>(null);
-  const [wish, setWish] = useState<{ id: string; done: boolean } | null>(null);
+  const [wish, setWish] = useState<{ id: string; done: boolean; out?: boolean } | null>(null);
+  const tap = useRef(false);
   const [beat, setBeat] = useState<0 | 1>(0);
   const sp = SPECIES[i % SPECIES.length];
 
@@ -211,7 +246,7 @@ function Customer({ i, recipes }: { i: number; recipes: React.MutableRefObject<s
     const lane = SHOP_FLOOR.minY + ((i * 7) % 4) * 8;
     const SIZE = sizeOf(i);
     const H = (SIZE * 120) / 92;
-    const s = { x: -70, y: lane, mode: 'away' as 'away' | 'in' | 'buy' | 'out', timer: rand(0.5, 3) + i * 1.8, side: 1, t: rand(0, 9), phase: 0 };
+    const s = { x: -70, y: lane, mode: 'away' as 'away' | 'in' | 'buy' | 'out', timer: rand(0.5, 3) + i * 1.8, side: 1, t: rand(0, 9), phase: 0, serve: 0, sv: 0, id: '' };
     let last = performance.now();
     let raf = 0;
     const place = (hop: number, rot: number) => {
@@ -241,24 +276,57 @@ function Customer({ i, recipes }: { i: number; recipes: React.MutableRefObject<s
         if (Math.abs(dx) <= sp2) {
           s.x = spot;
           s.mode = 'buy';
-          s.timer = rand(4.5, 8);
           s.phase = 0;
-          const list = recipes.current;
-          setWish({ id: list[Math.floor(Math.random() * list.length)] ?? 'r-loaf', done: false });
+          s.serve = 0;
+          tap.current = false;
+          const avail = recipes.current.slice(0, CASE_SIZE).filter((id) => !stock.isSold(id));
+          if (avail.length) {
+            s.id = avail[Math.floor(Math.random() * avail.length)];
+            s.timer = 999;
+            setWish({ id: s.id, done: false });
+          } else {
+            s.serve = 3;
+            s.timer = 2.4;
+            setWish({ id: '', done: false, out: true });
+          }
         } else {
           s.x += Math.sign(dx) * sp2;
           hop = -Math.abs(Math.sin(s.t * 10)) * 4;
           rot = Math.sin(s.t * 10) * 5;
         }
       } else if (s.mode === 'buy') {
-        s.timer -= dt;
         s.phase += dt;
-        if (s.phase > 2.6) {
-          s.phase = -999;
-          setWish((w) => (w ? { ...w, done: true } : w));
+        if (s.serve === 0 && (tap.current || s.phase > 4)) {
+          // take it off the shelf (or something else if someone just got the last one)
+          const shown = recipes.current.slice(0, CASE_SIZE);
+          if (stock.isSold(s.id)) {
+            const avail = shown.filter((id) => !stock.isSold(id));
+            s.id = avail[Math.floor(Math.random() * avail.length)] ?? '';
+          }
+          if (s.id) {
+            stock.take(s.id);
+            const slot = caseSlot(shown.indexOf(s.id));
+            fly('item', s.id, slot.x, slot.y, s.x, s.y - H * 0.42);
+            s.serve = 1;
+            s.sv = 0;
+          } else {
+            s.serve = 3;
+            s.timer = 2.2;
+            setWish({ id: '', done: false, out: true });
+          }
+        } else if (s.serve === 1) {
+          s.sv += dt;
+          if (s.sv > 0.9) {
+            fly('fish', '', s.x, s.y - H * 0.5, otterAt.x, otterAt.y - 62);
+            setWish((w) => (w ? { ...w, done: true } : w));
+            s.serve = 2;
+            s.timer = 2.2;
+          }
+        } else if (s.serve >= 2) {
+          s.timer -= dt;
         }
         hop = Math.max(0, Math.sin(s.t * 3)) * -1.5;
-        if (s.timer <= 0) {
+        if (s.serve >= 2 && s.timer <= 0) {
           setWish(null);
           s.side = s.x < SCENE_W / 2 ? -1 : 1;
           s.mode = 'out';
@@ -284,7 +352,15 @@ function Customer({ i, recipes }: { i: number; recipes: React.MutableRefObject<s
     'div',
     { ref: outer, style: { position: 'absolute', left: 0, top: 0, width: sizeOf(i), pointerEvents: 'none', willChange: 'transform' } },
     wish
-      ? createElement(Bubble, { key: wish.done ? 'done' : 'want', dy: -34 }, wish.done ? createElement('span', { style: { color: '#E8445A', fontSize: 20, lineHeight: '30px' } }, '♥') : createElement(RecipeIcon, { id: wish.id, size: 38 }))
+      ? createElement(
+          Bubble,
+          { key: wish.out ? 'out' : wish.done ? 'done' : 'want', dy: -34, onTap: !wish.done && !wish.out ? () => { tap.current = true; } : undefined },
+          wish.out
+            ? createElement('span', { style: { fontSize: 20, lineHeight: '30px' } }, '😢')
+            : wish.done
+            ? createElement('span', { style: { color: '#E8445A', fontSize: 20, lineHeight: '30px' } }, '♥')
+            : createElement(RecipeIcon, { id: wish.id, size: 38 })
+        )
       : null,
     createElement('div', { ref: inner, style: { width: sizeOf(i) } }, createElement(Animal, { sp, size: sizeOf(i), beat }))
   );
@@ -297,6 +373,19 @@ export function Bakery() {
   const data = useData();
   const recipes = useRef<string[]>([]);
   recipes.current = ownedRecipes(data);
+  const shown = useRef<string[]>([]);
+  shown.current = recipes.current.slice(0, CASE_SIZE);
+  const [flies, setFlies] = useState<Fly[]>([]);
+  useEffect(() => {
+    const f = (x: Fly) => {
+      setFlies((l) => [...l, x]);
+      setTimeout(() => setFlies((l) => l.filter((y) => y.k !== x.k)), 1100);
+    };
+    flySubs.add(f);
+    return () => {
+      flySubs.delete(f);
+    };
+  }, []);
   if (Platform.OS !== 'web') return null;
   const t = todayStr();
   const rentDay = data.bills.some((b) => b.nextDate <= t) || data.ledger.some((l) => l.kind === 'bill' && l.date === t);
@@ -321,7 +410,14 @@ export function Bakery() {
         box({ left: 0, top: 0, width: 134, height: 9, background: 'repeating-conic-gradient(#E0513F 0 25%, #FFF6E6 0 50%) 0 0 / 14px 14px', opacity: 0.95 }, undefined, 'cl'),
         box({ left: 8, top: 14, width: 54, height: 22, borderRadius: 5, background: '#B26C30', boxShadow: 'inset 0 0 0 2px #8E5424' }, undefined, 'd1'),
         box({ left: 72, top: 14, width: 54, height: 22, borderRadius: 5, background: '#B26C30', boxShadow: 'inset 0 0 0 2px #8E5424' }, undefined, 'd2'))),
-    createElement(BakerOtter, { key: 'otter' }),
+    createElement(BakerOtter, { key: 'otter', shownRef: shown }),
+    flies.map((f) =>
+      box(
+        { left: f.x0 - 18, top: f.y0 - 14, zIndex: 950, ['--dx' as string]: `${f.x1 - f.x0}px`, ['--dy' as string]: `${f.y1 - f.y0}px`, animation: 'bk-flyx .9s linear forwards' } as Box,
+        box({ left: 0, top: 0, ['--dy' as string]: `${f.y1 - f.y0}px`, animation: 'bk-flyy .9s ease-in-out forwards' } as Box, f.kind === 'fish' ? createElement(Fish, { size: 34 }) : createElement(RecipeIcon, { id: f.id, size: 36 })),
+        `fly${f.k}`
+      )
+    ),
     Array.from({ length: n }, (_, i) => createElement(Customer, { key: `c${i}`, i, recipes })),
     rentDay
       ? box(

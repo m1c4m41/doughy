@@ -1,5 +1,5 @@
 // The bakery: recipes you can learn, cafe themes you can buy, and the kitchen scene they live in.
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 export const SCENE_W = 360;
@@ -353,7 +353,40 @@ function View_({ v }: { v: ThemeView }) {
 const Polygon_ = () => <Path d="M50 34 L66 34 L84 122 L60 122 Z" fill="#FFFFFF" opacity={0.25} />;
 
 /** The whole kitchen. Recipes you own sit in the glass case; owned list order decides who shows first. */
-export function SceneBackdrop({ theme, recipes = [] }: { theme: ThemeDef | string; recipes?: string[] }) {
+
+// ---------- the glass case stock (shared between the backdrop and the animated shop) ----------
+
+const soldSet = new Set<string>();
+const soldSubs = new Set<() => void>();
+const pingSold = () => soldSubs.forEach((f) => f());
+export const stock = {
+  isSold: (id: string) => soldSet.has(id),
+  take: (id: string) => {
+    soldSet.add(id);
+    pingSold();
+  },
+  put: (id: string) => {
+    soldSet.delete(id);
+    pingSold();
+  },
+};
+/** Recipe ids currently missing from the case. */
+export function useSold(): string[] {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const f = () => force((n) => n + 1);
+    soldSubs.add(f);
+    return () => {
+      soldSubs.delete(f);
+    };
+  }, []);
+  return Array.from(soldSet);
+}
+/** Where recipe number i sits in the case, in scene units. */
+export const caseSlot = (i: number) => ({ x: 46 + (i % 5) * 67, y: (i < 5 ? 402 : 429) - 14 });
+export const CASE_SIZE = 10;
+
+export function SceneBackdrop({ theme, recipes = [], sold = [] }: { theme: ThemeDef | string; recipes?: string[]; sold?: string[] }) {
   const t = typeof theme === 'string' ? themeById(theme) : theme;
   const k = (n: string) => `${n}-${t.id}`;
   const shown = recipes.slice(0, 10);
@@ -608,7 +641,7 @@ export function SceneBackdrop({ theme, recipes = [] }: { theme: ThemeDef | strin
       <Rect x={16} y={429} width={328} height={3} fill="#E8D5B7" />
       {shown.map((id, i) => {
         const r = recipeById(id);
-        if (!r) return null;
+        if (!r || sold.includes(id)) return null;
         const row = Math.floor(i / 5);
         const col = i % 5;
         const cx = 46 + col * 67;
