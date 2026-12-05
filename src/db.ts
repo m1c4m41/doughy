@@ -1,8 +1,7 @@
 // The app's one source of truth, saved in this browser's localStorage.
 // (The old Expo-Go/SQLite path is gone: the app is a web app now.)
 import { useSyncExternalStore } from 'react';
-import { DECOR } from './art';
-import { FRIENDS } from './friends';
+import { RECIPES, THEMES } from './bakery';
 import * as L from './logic';
 import { MAX_PLACED, STARTER_ENVELOPES, isFriend } from './types';
 import type { AppData, BankAccount, Bill, Envelope, Frequency, Goal, Income, IncomeFrequency, LedgerEntry, SyncTxn, Txn } from './types';
@@ -31,6 +30,8 @@ export function emptyData(): AppData {
     thriftPearls: {},
     ownedDecor: [],
     placed: [],
+    theme: 't-classic',
+    bakery: true,
     categoryLinks: {},
     merchantRules: {},
     accounts: {},
@@ -46,6 +47,13 @@ function list<T>(x: unknown, f: (v: any) => T | null): T[] {
 }
 const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 const FREQS: Frequency[] = ['weekly', 'biweekly', 'monthly', 'yearly'];
+
+/** What the old underwater decorations and sea friends cost, so they can be refunded. */
+const LEGACY_COSTS: Record<string, number> = {
+  coral: 2, seaweed: 2, starfish: 3, chest: 5, lantern: 6, shellhouse: 12, castle: 20,
+  'f-fish': 2, 'f-clown': 3, 'f-bluetang': 4, 'f-yellowtang': 4, 'f-moorish': 5, 'f-boxfish': 6, 'f-angel': 7, 'f-seahorse': 8,
+  'f-jelly': 6, 'f-octopus': 10, 'f-turtle': 12, 'f-manta': 14, 'f-dolphin': 18, 'f-narwhal': 22,
+};
 
 /** Turns untrusted JSON into valid AppData, dropping anything malformed. */
 export function sanitize(raw: any): AppData {
@@ -109,6 +117,17 @@ export function sanitize(raw: any): AppData {
   d.pearlsSpent = isNum(raw.pearlsSpent) ? Math.max(0, Math.floor(raw.pearlsSpent)) : 0;
   // earlier versions had "fish" and "jelly" as decorations; they swim now
   d.ownedDecor = list(raw.ownedDecor, (x): string | null => (isStr(x) ? (x === 'fish' ? 'f-fish' : x === 'jelly' ? 'f-jelly' : x) : null));
+  // The city became a bakery: the old sea friends and decorations go back and their pearls are refunded as shells.
+  d.bakery = true;
+  if (raw.bakery !== true) {
+    const refund = d.ownedDecor.reduce((n, id) => n + (LEGACY_COSTS[id] ?? 0), 0);
+    d.ownedDecor = d.ownedDecor.filter((id) => id.startsWith('r-') || id.startsWith('t-'));
+    d.placed = [];
+    d.pearlsSpent = Math.max(0, d.pearlsSpent - refund);
+    raw = { ...raw, placed: [], slots: [] };
+  }
+  d.ownedDecor = d.ownedDecor.filter((id, i, a) => (id.startsWith('r-') || id.startsWith('t-')) && a.indexOf(id) === i && (RECIPES.some((r) => r.id === id) || THEMES.some((t) => t.id === id)));
+  d.theme = isStr(raw.theme) && (raw.theme === 't-classic' || d.ownedDecor.includes(raw.theme)) ? raw.theme : 't-classic';
   let rawPlaced: any[];
   if (Array.isArray(raw.placed)) rawPlaced = raw.placed;
   else {
@@ -207,7 +226,7 @@ export function completeOnboarding(p: {
   if (p.income && !L.isDateStr(p.income.nextDate)) return { ok: false, error: 'Pick your next payday.' };
   if (p.income && p.income.nextDate < t) return { ok: false, error: 'Pick today or a future payday.' };
   const envelopes: Envelope[] = STARTER_ENVELOPES.filter((e) => p.envelopeNames.includes(e.name)).map((e) => ({ id: uid('e'), ...e, createdOn: t }));
-  const ledger: LedgerEntry[] = p.startingShells > 0 ? [{ id: uid('s'), date: t, kind: 'start', amount: L.round2(p.startingShells), note: 'Starting shells' }] : [];
+  const ledger: LedgerEntry[] = p.startingShells > 0 ? [{ id: uid('s'), date: t, kind: 'start', amount: L.round2(p.startingShells), note: 'Starting fish' }] : [];
   set({
     ...data,
     onboarded: true,
@@ -307,14 +326,15 @@ export function saveGoal(p: { id?: string; name: string; emoji: string; target: 
   set({ ...data, goals: existing ? data.goals.map((g) => (g.id === goal.id ? goal : g)) : [...data.goals, goal] });
   return { ok: true };
 }
-export function contributeToGoal(id: string, amount: number): Ok & { completed?: boolean; lost?: { name: string; friend: boolean }[] } {
+export function contributeToGoal(id: string, amount: number): Ok & { completed?: boolean; lost?: { name: string; theme: boolean }[] } {
   const r = L.contribute(data, id, amount, today());
   if (!r.ok) return r;
-  const costOf = (x: string) => FRIENDS.find((f) => f.id === x)?.cost ?? DECOR.find((d) => d.id === x)?.cost ?? 0;
-  const nameOf = (x: string) => FRIENDS.find((f) => f.id === x)?.name ?? DECOR.find((d) => d.id === x)?.name ?? 'Something';
+  const costOf = (x: string) => RECIPES.find((f) => f.id === x)?.cost ?? THEMES.find((t) => t.id === x)?.cost ?? 0;
+  const nameOf = (x: string) => RECIPES.find((f) => f.id === x)?.name ?? THEMES.find((t) => t.id === x)?.name ?? 'Something';
   const { data: after, lost } = L.loseItemsForDeficit(r.data, costOf);
-  set(after);
-  return { ok: true, completed: r.extra?.completed === true, lost: lost.map((x) => ({ name: nameOf(x), friend: isFriend(x) })) };
+  const fixed = after.theme !== 't-classic' && !after.ownedDecor.includes(after.theme) ? { ...after, theme: 't-classic' } : after;
+  set(fixed);
+  return { ok: true, completed: r.extra?.completed === true, lost: lost.map((x) => ({ name: nameOf(x), theme: x.startsWith('t-') })) };
 }
 export function removeGoal(id: string) {
   set(L.closeGoal(data, id, today()));
@@ -331,6 +351,12 @@ export function addCash(amount: number, note = 'Cash'): Ok {
 
 export const adjustPouch = (target: number): Ok => apply(L.setPouch(data, target, today()));
 export const reserveForWhale = (id: string, amount: number): Ok => apply(L.reserveForBill(data, id, amount, today()));
+/** Switch the cafe theme (the classic one is always yours). */
+export function setTheme(id: string): Ok {
+  if (id !== 't-classic' && !data.ownedDecor.includes(id)) return { ok: false, error: 'Learn that theme first.' };
+  set({ ...data, theme: id });
+  return { ok: true };
+}
 export const buyDecorItem = (id: string, cost: number): Ok => apply(L.buyDecor(data, id, cost));
 export const placeDecorItem = (id: string, x: number, y: number) => set(L.placeDecor(data, id, x, y));
 export const movePlacedItem = (uid: string, x: number, y: number) => set(L.movePlaced(data, uid, x, y));

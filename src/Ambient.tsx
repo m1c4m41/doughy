@@ -1,24 +1,18 @@
-// Living water: fish, jellies, a turtle, a far-off whale, kelp and drifting sparkles.
-// Animated with CSS keyframes (web only), so it stays smooth and cheap.
-import React, { createElement, ReactNode, useEffect, useRef } from 'react';
+// The living bakery: the otter walks between the counter and the oven, animal friends drop in to buy pastries,
+// Mr. Bear the landlord stops by on rent day, and the oven flickers. Web only (CSS and requestAnimationFrame).
+import React, { createElement, ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { SCENE_H, Whale } from './art';
+import { Animal, Otter, Pose, SPECIES, MrBear } from './art';
+import { KITCHEN, RecipeIcon, SCENE_H, SCENE_W, SHOP_FLOOR } from './bakery';
 import { useData } from './db';
-import { FRIENDS } from './friends';
-import { todayStr } from './logic';
+import { customerCount, ownedRecipes, savedTotal, todayStr } from './logic';
 
 const CSS = `
-@keyframes dg-r { from { transform: translateX(-24%); } to { transform: translateX(124%); } }
-@keyframes dg-l { from { transform: translateX(124%); } to { transform: translateX(-24%); } }
-@keyframes dg-bob { from { transform: translateY(-7px) rotate(-2deg); } to { transform: translateY(7px) rotate(2deg); } }
-@keyframes dg-float { from { transform: translateY(0); } to { transform: translateY(-26px); } }
-@keyframes dg-rise { 0% { transform: translateY(0) scale(.6); opacity: 0; } 12% { opacity: .95; } 100% { transform: translateY(-460px) scale(1.1); opacity: 0; } }
-@keyframes dg-sway { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
-@keyframes dg-twinkle { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
-@keyframes dg-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
-@keyframes dg-drift { 0% { transform: translate(-10px, 6px) rotate(-1.5deg); } 33% { transform: translate(60px, -14px) rotate(1deg); } 66% { transform: translate(110px, 8px) rotate(-.5deg); } 100% { transform: translate(-10px, 6px) rotate(-1.5deg); } }
-@keyframes dg-otter { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-9px) rotate(1.5deg); } }
+@keyframes bk-steam { 0% { transform: translateY(0) scale(.7); opacity: 0; } 20% { opacity: .55; } 100% { transform: translateY(-44px) scale(1.5); opacity: 0; } }
+@keyframes bk-flicker { 0%, 100% { opacity: .6; transform: scale(1); } 35% { opacity: .95; transform: scale(1.07); } 70% { opacity: .7; transform: scale(.96); } }
+@keyframes bk-mote { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: .85; } 100% { transform: translate(16px, -70px); opacity: 0; } }
+@keyframes bk-bob { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-6px) rotate(1deg); } }
+@keyframes bk-pop { 0% { transform: translateX(-50%) scale(.4); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 `;
 
 let injected = false;
@@ -33,215 +27,284 @@ function useStyles() {
 }
 
 type Box = Record<string, string | number>;
-function box(style: Box, children?: ReactNode) {
-  return createElement('div', { style: { position: 'absolute', pointerEvents: 'none', ...style } }, children);
-}
-
-function Sparkle({ left, bottom, dur, delay, size, bubble }: { left: string; bottom: string; dur: number; delay: number; size: number; bubble?: boolean }) {
-  return box({
-    left,
-    bottom,
-    width: size,
-    height: size,
-    borderRadius: size,
-    background: bubble ? 'radial-gradient(circle at 30% 30%, rgba(255,255,255,.95), rgba(255,255,255,.25))' : 'rgba(255,255,255,.9)',
-    boxShadow: bubble ? 'none' : '0 0 8px 2px rgba(255,255,255,.7)',
-    animation: `dg-rise ${dur}s ease-in ${-delay}s infinite`,
-  });
-}
-
-function Kelp({ side, h, c1, c2, delay }: { side: 'left' | 'right'; h: string; c1: string; c2: string; delay: number }) {
-  return box(
-    { [side]: side === 'left' ? -6 : -6, bottom: '8%', height: h, width: 54, transformOrigin: '50% 100%', animation: `dg-sway ${4 + delay}s ease-in-out ${-delay}s infinite alternate` },
-    <Svg width="100%" height="100%" viewBox="0 0 54 200" preserveAspectRatio="none">
-      <Path d="M27 200 Q4 160 26 120 Q48 80 24 40 Q14 20 26 0" stroke={c1} strokeWidth={13} fill="none" strokeLinecap="round" />
-      <Path d="M30 200 Q50 164 32 130 Q14 96 34 60" stroke={c2} strokeWidth={9} fill="none" strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-export function Ambient() {
-  useStyles();
-  const data = useData();
-  if (Platform.OS !== 'web') return null;
-  const t = todayStr();
-  const whaleDay = data.bills.some((b) => b.nextDate <= t) || data.ledger.some((l) => l.kind === 'bill' && l.date === t);
-  return (
-    <>
-      {/* on whale day the whale floats about in the background */}
-      {whaleDay
-        ? box({ left: '8%', top: '5%', width: 230, opacity: 0.4, animation: 'dg-drift 26s ease-in-out infinite' }, <Whale size={230} />)
-        : null}
-      {box({ left: 0, top: 0, width: '100%', height: '100%', animation: 'dg-pulse 7s ease-in-out infinite', background: 'radial-gradient(ellipse at 40% -10%, rgba(255,255,255,.28), rgba(255,255,255,0) 60%)' })}
-      <Kelp side="left" h="46%" c1="#79D6A6" c2="#5CBF92" delay={0} />
-      <Kelp side="right" h="52%" c1="#6FD0B4" c2="#9BE6C4" delay={1.4} />
-      {/* bubbles and sparkles */}
-      <Sparkle left="10%" bottom="6%" dur={9} delay={0} size={9} bubble />
-      <Sparkle left="26%" bottom="4%" dur={12} delay={4} size={6} bubble />
-      <Sparkle left="44%" bottom="10%" dur={10} delay={7} size={11} bubble />
-      <Sparkle left="63%" bottom="5%" dur={13} delay={2} size={7} bubble />
-      <Sparkle left="82%" bottom="8%" dur={11} delay={9} size={10} bubble />
-      <Sparkle left="35%" bottom="30%" dur={8} delay={1} size={3} />
-      <Sparkle left="58%" bottom="42%" dur={9} delay={5} size={4} />
-      <Sparkle left="72%" bottom="24%" dur={10} delay={3} size={3} />
-      <Sparkle left="20%" bottom="50%" dur={12} delay={6} size={4} />
-      <Sparkle left="90%" bottom="38%" dur={9} delay={8} size={3} />
-    </>
-  );
-}
-
-/** Wraps the otter so it floats and tilts gently. */
-export function Floaty({ children }: { children: ReactNode }) {
-  useStyles();
-  if (Platform.OS !== 'web') return <>{children}</>;
-  return createElement('div', { style: { animation: 'dg-otter 3.4s ease-in-out infinite', pointerEvents: 'none' } }, children);
-}
-
-// ---------- swimming: friends and the otter wander on their own ----------
-
-type MoveCfg = {
-  w: number; // element size in px
-  h: number;
-  slow: [number, number]; // cruising speed range, px/s
-  dash: [number, number]; // sudden burst speed range
-  top: number; // how high it may go (fraction of the scene height)
-  bottom: number; // how low (fraction of the scene height, for the bottom edge)
-  faces: 1 | -1; // which way the art is drawn: 1 = right, -1 = left
-  bob: number; // gentle up-and-down wobble in px
-  pitch: number; // how much it tilts when swimming up or down (0 = never)
-  vertical?: boolean; // jellies mostly rise and sink
-  shuffleDepth?: boolean; // now and then swaps between swimming behind and in front of the otter
-  start?: (W: number, H: number) => [number, number];
-};
-
+const box = (style: Box, children?: ReactNode, key?: string) => createElement('div', { key, style: { position: 'absolute', pointerEvents: 'none', ...style } }, children);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const FONT = '"Gaegu", "Comic Sans MS", cursive';
 
-/** Moves its child around the scene: slow, then a sudden dash, up and down, always facing where it swims. */
-function Mover({ cfg, children }: { cfg: MoveCfg; children: ReactNode }) {
-  useStyles();
+/** A 360 x 500 stage scaled to fit the scene, so everything inside uses scene units. */
+function Stage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const el = ref.current as HTMLElement | null;
-    if (!el || !el.parentElement) return;
-    const par = el.parentElement;
-    const size = () => ({ W: par.offsetWidth || 360, H: par.offsetHeight || SCENE_H });
-    const { W, H } = size();
-    const [sx, sy] = cfg.start ? cfg.start(W, H) : [rand(0, W - cfg.w), rand(cfg.top * H, cfg.bottom * H - cfg.h)];
-    const s = { x: sx, y: sy, vx: 0, vy: 0, tx: sx, ty: sy, speed: rand(...cfg.slow), want: rand(...cfg.slow), dash: false, timer: rand(1, 4), face: Math.random() < 0.5 ? 1 : -1, rot: 0, depthTimer: rand(2, 12), t: Math.random() * 20, phase: Math.random() * 6.28 };
-    const pick = (W: number, H: number) => {
-      const lo = cfg.top * H;
-      const hi = Math.max(lo, cfg.bottom * H - cfg.h);
-      for (let n = 0; n < 8; n++) {
-        s.ty = rand(lo, hi);
-        s.tx = cfg.vertical ? Math.min(W - cfg.w, Math.max(0, s.x + rand(-60, 60))) : rand(0, W - cfg.w);
-        if (Math.hypot(s.tx - s.x, s.ty - s.y) > 90) break; // a real trip, not a little dither
-      }
+    const par = el?.parentElement;
+    if (!el || !par) return;
+    const fit = () => {
+      el.style.transform = `scale(${(par.offsetWidth || SCENE_W) / SCENE_W})`;
     };
-    pick(W, H);
-    if (cfg.shuffleDepth) el.style.zIndex = Math.random() < 0.5 ? '3' : '7'; // the otter is at 5
-    let last = performance.now();
-    let raf = 0;
-    const frame = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const { W, H } = size();
-      s.t += dt;
-      if (cfg.shuffleDepth) {
-        s.depthTimer -= dt;
-        if (s.depthTimer <= 0) {
-          s.depthTimer = rand(4, 16);
-          el.style.zIndex = Math.random() < 0.5 ? '3' : '7';
-        }
-      }
-      s.timer -= dt;
-      if (s.timer <= 0) {
-        s.dash = !s.dash;
-        s.timer = s.dash ? rand(0.5, 1.1) : rand(2, 5);
-        s.want = s.dash ? rand(...cfg.dash) : rand(...cfg.slow);
-      }
-      // speeding up is sudden, slowing down is gradual
-      s.speed += (s.want - s.speed) * Math.min(1, dt * (s.want > s.speed ? 4 : 1.2));
-      let dx = s.tx - s.x;
-      let dy = s.ty - s.y;
-      const d = Math.hypot(dx, dy);
-      if (d < 30) pick(W, H);
-      else {
-        dx /= d;
-        dy /= d;
-      }
-      const k = Math.min(1, dt * 1.1); // steer gently so turns are wide and smooth
-      s.vx += (dx * s.speed - s.vx) * k;
-      s.vy += (dy * s.speed * (cfg.vertical ? 1.2 : 0.8) - s.vy) * k;
-      s.x = Math.min(W - cfg.w, Math.max(0, s.x + s.vx * dt));
-      s.y = Math.min(Math.max(cfg.top * H, cfg.bottom * H - cfg.h), Math.max(cfg.top * H, s.y + s.vy * dt));
-      if (Math.abs(s.vx) > 6) s.face += ((s.vx > 0 ? 1 : -1) - s.face) * Math.min(1, dt * 5);
-      const wob = Math.sin(s.t * 1.3 + s.phase) * 1.2; // a slow, barely-there sway
-      const tilt = cfg.pitch ? Math.max(-1, Math.min(1, Math.atan2(s.vy, Math.max(24, Math.abs(s.vx))) / 0.5)) * cfg.pitch : 0;
-      s.rot += (tilt * s.face - s.rot) * Math.min(1, dt * 2); // follows the turn smoothly, easing to level mid-turn
-      const bob = Math.sin(s.t * 0.9 + s.phase) * cfg.bob;
-      el.style.transform = `translate(${s.x.toFixed(2)}px, ${(s.y + bob).toFixed(2)}px) rotate(${(s.rot + (cfg.pitch ? wob : 0)).toFixed(2)}deg) scaleX(${(s.face * cfg.faces).toFixed(3)})`;
-      raf = requestAnimationFrame(frame);
+    fit();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+    ro?.observe(par);
+    window.addEventListener('resize', fit);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', fit);
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return createElement('div', { ref, style: { position: 'absolute', left: 0, top: 0, width: cfg.w, height: cfg.h, pointerEvents: 'none', willChange: 'transform', zIndex: 5 } }, children);
+  return createElement('div', { ref, style: { position: 'absolute', left: 0, top: 0, width: SCENE_W, height: SCENE_H, transformOrigin: '0 0', pointerEvents: 'none' } }, children);
 }
 
-/** The sea friends the otter bought. They swim in front of the otter. */
-export function Swimmers() {
-  const data = useData();
-  if (Platform.OS !== 'web') return null;
-  return (
-    <>
-      {data.ownedDecor.flatMap((id, k) => {
-        const f = FRIENDS.find((x) => x.id === id);
-        return f ? [{ f, k }] : [];
-      }).map(({ f, k }) => {
-        const h = (f.size * f.h) / f.w;
-        const jelly = f.id === 'f-jelly';
-        const big = f.size > 100;
-        const cfg: MoveCfg = {
-          w: f.size,
-          h,
-          slow: jelly ? [6, 12] : big ? [12, 22] : [14, 26],
-          dash: jelly ? [28, 40] : big ? [55, 85] : [70, 115],
-          top: 0.06,
-          bottom: 0.74,
-          faces: f.faces ?? 1,
-          bob: jelly ? 5 : 2,
-          pitch: jelly ? 0 : f.id === 'f-seahorse' ? 6 : 16,
-          vertical: jelly || f.id === 'f-seahorse',
-          shuffleDepth: true,
-        };
-        return (
-          <Mover key={`${f.id}-${k}`} cfg={cfg}>
-            <Svg width={f.size} height={h} viewBox={`0 0 ${f.w} ${f.h}`}>
-              <f.Art />
-            </Svg>
-          </Mover>
-        );
-      })}
-    </>
+function Bubble({ children, dy = -8, wide = false }: { children?: ReactNode; dy?: number; wide?: boolean }) {
+  return createElement(
+    'div',
+    {
+      style: {
+        position: 'absolute',
+        left: '50%',
+        top: dy,
+        transform: 'translateX(-50%)',
+        transformOrigin: '50% 100%',
+        animation: 'bk-pop .22s ease-out',
+        background: '#fff',
+        borderRadius: 14,
+        padding: wide ? '2px 10px' : '3px 6px',
+        fontFamily: FONT,
+        fontSize: 15,
+        fontWeight: 700,
+        color: '#5A3E2B',
+        whiteSpace: 'nowrap',
+        boxShadow: '0 2px 8px rgba(90,62,43,.2)',
+        lineHeight: '18px',
+      },
+    },
+    children,
+    createElement('div', { style: { position: 'absolute', left: '50%', bottom: -4, width: 8, height: 8, background: '#fff', transform: 'translateX(-50%) rotate(45deg)' } })
   );
 }
 
-/** The otter swims around the scene too, but never leaves the frame. */
-export function SwimmingOtter({ size, children }: { size: number; children: ReactNode }) {
-  const h = Math.round((size * 182) / 356);
-  const cfg: MoveCfg = {
-    w: size,
-    h,
-    slow: [8, 16],
-    dash: [34, 52],
-    top: 0.04,
-    bottom: 0.8,
-    faces: 1,
-    bob: 0,
-    pitch: 5,
-    start: (W, H) => [(W - size) / 2, ((298 - 74) / SCENE_H) * H],
-  };
-  if (Platform.OS !== 'web') return <>{children}</>;
-  return <Mover cfg={cfg}>{children}</Mover>;
+// ---------- the otter ----------
+
+type Step = { x: number; y: number; pose: Pose; emoji: string; label: string; secs: [number, number] };
+const PLAN: Step[] = [
+  { x: 92, y: 342, pose: 'knead', emoji: '🍞', label: 'kneading', secs: [7, 10] },
+  { x: 176, y: 352, pose: 'idle', emoji: '🥐', label: 'boxing treats', secs: [3, 4.5] },
+  { x: 236, y: 344, pose: 'bake', emoji: '🥖', label: 'baking', secs: [5, 7] },
+  { x: 236, y: 344, pose: 'fire', emoji: '🔥', label: 'firing the oven', secs: [5, 7] },
+  { x: 140, y: 330, pose: 'idle', emoji: '🎶', label: '', secs: [2, 3] },
+];
+
+function BakerOtter({ idle }: { idle?: boolean }) {
+  const outer = useRef<HTMLElement | null>(null);
+  const inner = useRef<HTMLElement | null>(null);
+  const [pose, setPose] = useState<Pose>('knead');
+  const [beat, setBeat] = useState<0 | 1>(0);
+  const [say, setSay] = useState<{ emoji: string; label: string } | null>({ emoji: PLAN[0].emoji, label: PLAN[0].label });
+
+  useEffect(() => {
+    const id = setInterval(() => setBeat((b) => (b ? 0 : 1)), 430);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const a = outer.current as HTMLElement | null;
+    const b = inner.current as HTMLElement | null;
+    if (!a || !b) return;
+    const s = { i: 0, x: PLAN[0].x, y: PLAN[0].y, mode: 'at' as 'at' | 'walk', timer: rand(...PLAN[0].secs), face: 1, t: 0, want: 1, rot: 0 };
+    let last = performance.now();
+    let raf = 0;
+    const place = (bob: number, rot: number) => {
+      const sc = 0.9 + ((s.y - KITCHEN.minY) / (KITCHEN.maxY - KITCHEN.minY)) * 0.18;
+      const w = 108 * sc;
+      const h = (w * 230) / 200;
+      a.style.width = `${w}px`;
+      a.style.height = `${h}px`;
+      a.style.transform = `translate(${(s.x - w / 2).toFixed(2)}px, ${(s.y - h * 0.95 + bob).toFixed(2)}px)`;
+      a.style.zIndex = String(Math.round(s.y));
+      b.style.transform = `rotate(${rot.toFixed(2)}deg) scaleX(${s.face.toFixed(3)})`;
+      b.style.transformOrigin = '50% 90%';
+    };
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      s.t += dt;
+      let bob = 0;
+      let rot = 0;
+      if (s.mode === 'at') {
+        s.want = 1;
+        s.timer -= dt;
+        if (s.timer <= 0) {
+          s.i = (s.i + 1) % PLAN.length;
+          const nx = PLAN[s.i];
+          s.mode = 'walk';
+          setPose('idle');
+          setSay(nx.pose === 'idle' && !nx.label ? { emoji: nx.emoji, label: '' } : null);
+        }
+        bob = Math.sin(s.t * 2.2) * -1.5;
+      } else {
+        const tg = PLAN[s.i];
+        const dx = tg.x - s.x;
+        const dy = tg.y - s.y;
+        const d = Math.hypot(dx, dy);
+        const arrive = d < 3;
+        if (!arrive) {
+          const sp = Math.min(d, 58 * dt);
+          s.x += (dx / d) * sp;
+          s.y += (dy / d) * sp;
+          if (Math.abs(dx) > 4) s.want = dx > 0 ? 1 : -1;
+          bob = -Math.abs(Math.sin(s.t * 9)) * 4;
+          rot = Math.sin(s.t * 9) * 3.2;
+        } else {
+          s.mode = 'at';
+          s.timer = rand(...tg.secs);
+          setPose(tg.pose);
+          setSay({ emoji: tg.emoji, label: tg.label });
+        }
+      }
+      s.face += (s.want - s.face) * Math.min(1, dt * 9);
+      s.rot += (rot - s.rot) * Math.min(1, dt * 12);
+      place(bob, s.rot);
+      raf = requestAnimationFrame(frame);
+    };
+    place(0, 0);
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return createElement(
+    'div',
+    { ref: outer, style: { position: 'absolute', left: 0, top: 0, pointerEvents: 'none', willChange: 'transform' } },
+    say ? createElement(Bubble, { key: `${say.emoji}${say.label}`, dy: -34, wide: true }, say.label ? `${say.emoji} ${say.label}` : say.emoji) : null,
+    createElement('div', { ref: inner, style: { width: '100%', height: '100%' } }, createElement(Otter, { size: 108, pose: idle ? 'idle' : pose, beat }))
+  );
+}
+
+// ---------- the customers ----------
+
+const SPOTS = [34, 92, 150, 208, 266, 324];
+
+function Customer({ i, recipes }: { i: number; recipes: React.MutableRefObject<string[]> }) {
+  const outer = useRef<HTMLElement | null>(null);
+  const inner = useRef<HTMLElement | null>(null);
+  const [wish, setWish] = useState<{ id: string; done: boolean } | null>(null);
+  const [beat, setBeat] = useState<0 | 1>(0);
+  const sp = SPECIES[i % SPECIES.length];
+
+  useEffect(() => {
+    const id = setInterval(() => setBeat((b) => (b ? 0 : 1)), 600 + i * 40);
+    return () => clearInterval(id);
+  }, [i]);
+
+  useEffect(() => {
+    const a = outer.current as HTMLElement | null;
+    const b = inner.current as HTMLElement | null;
+    if (!a || !b) return;
+    const spot = SPOTS[(i * 5) % SPOTS.length] + (i >= SPOTS.length ? 22 : 0);
+    const lane = SHOP_FLOOR.minY + ((i * 7) % 4) * 8;
+    const SIZE = 50;
+    const H = (SIZE * 120) / 92;
+    const s = { x: -70, y: lane, mode: 'away' as 'away' | 'in' | 'buy' | 'out', timer: rand(0.5, 3) + i * 1.8, side: 1, t: rand(0, 9), phase: 0 };
+    let last = performance.now();
+    let raf = 0;
+    const place = (hop: number, rot: number) => {
+      const sc = 0.92 + ((s.y - SHOP_FLOOR.minY) / (SHOP_FLOOR.maxY - SHOP_FLOOR.minY)) * 0.14;
+      a.style.transform = `translate(${(s.x - (SIZE * sc) / 2).toFixed(2)}px, ${(s.y - H * sc * 0.94 + hop).toFixed(2)}px) scale(${sc.toFixed(3)})`;
+      a.style.transformOrigin = '50% 94%';
+      a.style.zIndex = String(Math.round(s.y) + i);
+      b.style.transform = `rotate(${rot.toFixed(2)}deg)`;
+      b.style.transformOrigin = '50% 90%';
+    };
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      s.t += dt;
+      let hop = 0;
+      let rot = 0;
+      if (s.mode === 'away') {
+        s.timer -= dt;
+        if (s.timer <= 0) {
+          s.side = Math.random() < 0.5 ? -1 : 1;
+          s.x = s.side < 0 ? -70 : SCENE_W + 70;
+          s.mode = 'in';
+        }
+      } else if (s.mode === 'in') {
+        const dx = spot - s.x;
+        const sp2 = 46 * dt;
+        if (Math.abs(dx) <= sp2) {
+          s.x = spot;
+          s.mode = 'buy';
+          s.timer = rand(4.5, 8);
+          s.phase = 0;
+          const list = recipes.current;
+          setWish({ id: list[Math.floor(Math.random() * list.length)] ?? 'r-loaf', done: false });
+        } else {
+          s.x += Math.sign(dx) * sp2;
+          hop = -Math.abs(Math.sin(s.t * 10)) * 4;
+          rot = Math.sin(s.t * 10) * 5;
+        }
+      } else if (s.mode === 'buy') {
+        s.timer -= dt;
+        s.phase += dt;
+        if (s.phase > 2.6) {
+          s.phase = -999;
+          setWish((w) => (w ? { ...w, done: true } : w));
+        }
+        hop = Math.max(0, Math.sin(s.t * 3)) * -1.5;
+        if (s.timer <= 0) {
+          setWish(null);
+          s.side = s.x < SCENE_W / 2 ? -1 : 1;
+          s.mode = 'out';
+        }
+      } else {
+        s.x += s.side * 50 * dt;
+        hop = -Math.abs(Math.sin(s.t * 10)) * 4;
+        rot = Math.sin(s.t * 10) * 5;
+        if (s.x < -70 || s.x > SCENE_W + 70) {
+          s.mode = 'away';
+          s.timer = rand(3, 9);
+        }
+      }
+      place(hop, rot);
+      raf = requestAnimationFrame(frame);
+    };
+    place(0, 0);
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [i, recipes]);
+
+  return createElement(
+    'div',
+    { ref: outer, style: { position: 'absolute', left: 0, top: 0, width: 50, pointerEvents: 'none', willChange: 'transform' } },
+    wish
+      ? createElement(Bubble, { key: wish.done ? 'done' : 'want', dy: -34 }, wish.done ? createElement('span', { style: { color: '#E8445A', fontSize: 20, lineHeight: '30px' } }, '♥') : createElement(RecipeIcon, { id: wish.id, size: 38 }))
+      : null,
+    createElement('div', { ref: inner, style: { width: 50 } }, createElement(Animal, { sp, size: 50, beat }))
+  );
+}
+
+// ---------- the room itself ----------
+
+export function Bakery() {
+  useStyles();
+  const data = useData();
+  const recipes = useRef<string[]>([]);
+  recipes.current = ownedRecipes(data);
+  if (Platform.OS !== 'web') return null;
+  const t = todayStr();
+  const rentDay = data.bills.some((b) => b.nextDate <= t) || data.ledger.some((l) => l.kind === 'bill' && l.date === t);
+  const n = customerCount(savedTotal(data));
+  return createElement(
+    Stage,
+    null,
+    // warm oven glow, steam and floating flour
+    box({ left: 262, top: 206, width: 70, height: 66, borderRadius: 40, background: 'radial-gradient(circle, rgba(255,170,60,.7), rgba(255,170,60,0) 70%)', animation: 'bk-flicker 1.7s ease-in-out infinite' }),
+    [0, 1, 2].map((k) => box({ left: 291 + k * 6, top: 132, width: 12, height: 12, borderRadius: 12, background: 'rgba(255,255,255,.8)', animation: `bk-steam 3.6s ease-out ${k * 1.2}s infinite` }, undefined, `st${k}`)),
+    [0, 1, 2, 3, 4].map((k) => box({ left: 30 + k * 62, top: 190 + (k % 2) * 30, width: 4, height: 4, borderRadius: 4, background: 'rgba(255,255,255,.9)', boxShadow: '0 0 6px rgba(255,255,255,.8)', animation: `bk-mote ${7 + k}s linear ${k * 1.3}s infinite` }, undefined, `mo${k}`)),
+    createElement(BakerOtter, { key: 'otter' }),
+    Array.from({ length: n }, (_, i) => createElement(Customer, { key: `c${i}`, i, recipes })),
+    rentDay
+      ? box(
+          { left: 206, top: 326, width: 130, zIndex: 900, animation: 'bk-bob 2.8s ease-in-out infinite alternate' },
+          createElement(React.Fragment, null, createElement(Bubble, { dy: -30, wide: true }, 'Rent day! 🏠'), createElement(MrBear, { size: 130 }))
+        )
+      : null
+  );
 }

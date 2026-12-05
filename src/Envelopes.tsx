@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Shell } from './art';
+import { Fish } from './art';
 import { addEnvelope, allocateToEnvelope, removeEnvelope, setEnvelopeLink, updateEnvelope, useData } from './db';
 import { Bar, Btn, Card, Chip, ColorPicker, EmojiBadge, EmojiPicker, ErrorText, Field, Sheet, T, parseMoney } from './kit';
 import { envelopeAllocated, envelopeBalance, envelopeSpent, fmtMoney, monthOf, pouch, todayStr } from './logic';
@@ -47,7 +47,7 @@ export default function Envelopes() {
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 110 }}>
       <T v="title">Envelopes</T>
       <Card tint="#FFF9E3" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Shell size={30} />
+        <Fish size={30} />
         <T v="body" style={{ flex: 1 }}>Total</T>
         <T v="h2">{fmtMoney(data.envelopes.reduce((s, e) => s + envelopeBalance(data, e), 0))}</T>
       </Card>
@@ -101,7 +101,7 @@ export default function Envelopes() {
             tone="danger"
             label="Delete envelope"
             onPress={() =>
-              confirmDestructive('Delete this envelope?', 'Its remaining shells go back to the pouch. Past transactions stay in your notebook.', 'Delete', () => {
+              confirmDestructive('Delete this envelope?', 'Its remaining fish go back to the pouch. Past transactions stay in your notebook.', 'Delete', () => {
                 removeEnvelope(edit as string);
                 setEdit(null);
               })
@@ -112,7 +112,7 @@ export default function Envelopes() {
 
       <Sheet visible={fill !== null} onClose={() => setFill(null)} title={fe ? `${fe.emoji} ${fe.name}` : ''}>
         <T v="small">Pouch: {fmtMoney(pouch(data))} · In envelope: {fe ? fmtMoney(envelopeBalance(data, fe)) : ''}</T>
-        <Field label="Shells" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="20" />
+        <Field label="Fish" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="20" />
         <ErrorText>{err}</ErrorText>
         <Btn label="Add from pouch" onPress={() => doFill(1)} />
         <Btn label="Take back to pouch" tone="soft" onPress={() => doFill(-1)} />

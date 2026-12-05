@@ -6,12 +6,13 @@ import { C, ENVELOPE_COLORS, EMOJI_CHOICES, FONT, R, shadow } from './theme';
 
 type TVariant = 'title' | 'h2' | 'body' | 'small' | 'tiny' | 'big';
 const TS: Record<TVariant, TextStyle> = {
-  big: { fontSize: 34, fontWeight: '800', color: C.ink },
-  title: { fontSize: 24, fontWeight: '800', color: C.ink },
-  h2: { fontSize: 17, fontWeight: '700', color: C.ink },
-  body: { fontSize: 15, color: C.ink },
-  small: { fontSize: 13, color: C.inkSoft },
-  tiny: { fontSize: 11, color: C.inkFaint },
+  // Gaegu is a small, handwritten face, so the sizes run a little larger than a normal font
+  big: { fontSize: 38, fontWeight: '700', color: C.ink },
+  title: { fontSize: 29, fontWeight: '700', color: C.ink },
+  h2: { fontSize: 21, fontWeight: '700', color: C.ink },
+  body: { fontSize: 18, color: C.ink },
+  small: { fontSize: 16, color: C.inkSoft },
+  tiny: { fontSize: 14, color: C.inkFaint },
 };
 
 export function T({ v = 'body', style, children, numberOfLines, ...rest }: { v?: TVariant; style?: StyleProp<TextStyle>; children?: ReactNode; numberOfLines?: number } & Record<string, unknown>) {
@@ -35,7 +36,7 @@ export function Btn({ label, onPress, tone = 'primary', small, disabled, style }
       onPress={disabled ? undefined : onPress}
       style={({ pressed }) => [s.btn, small && s.btnSmall, { backgroundColor: bg, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}
     >
-      <T v="body" style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}>
+      <T v="body" style={{ color: fg, fontWeight: '700', fontSize: small ? 16 : 18 }}>
         {label}
       </T>
     </Pressable>
@@ -45,7 +46,7 @@ export function Btn({ label, onPress, tone = 'primary', small, disabled, style }
 export function Chip({ label, color = C.lilac, onPress, selected }: { label: string; color?: string; onPress?: () => void; selected?: boolean }) {
   const inner = (
     <View style={[s.chip, { backgroundColor: color }, selected && { borderColor: C.ink, borderWidth: 2 }]}>
-      <T v="tiny" style={{ color: C.ink, fontWeight: '700', fontSize: 12 }}>
+      <T v="tiny" style={{ color: C.ink, fontWeight: '700', fontSize: 14 }}>
         {label}
       </T>
     </View>
@@ -77,7 +78,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
       <View style={s.panel}>
         <View style={s.handle} />
         <View style={s.sheetHead}>
-          <T v="title" style={{ fontSize: 21, flex: 1 }}>
+          <T v="title" style={{ fontSize: 25, flex: 1 }}>
             {title}
           </T>
           <Pressable onPress={onClose} hitSlop={12} style={s.close}>
@@ -135,7 +136,7 @@ export function DateField({ label, value, onChange, min }: { label?: string; val
             onChange: (e: { target: { value: string } }) => onChange(e.target.value),
             style: {
               fontFamily: FONT,
-              fontSize: 16,
+              fontSize: 19,
               color: C.ink,
               padding: '11px 12px',
               border: `1.5px solid ${C.line}`,
@@ -188,7 +189,7 @@ export function EmojiPicker({ value, onChange }: { value: string; onChange: (e: 
           }}
           placeholder="Or tap here and use your emoji keyboard"
           placeholderTextColor={C.inkSoft}
-          style={{ flex: 1, borderWidth: 2, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, color: C.ink }}
+          style={{ flex: 1, borderWidth: 2, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 19, fontFamily: FONT, color: C.ink }}
         />
       </View>
     </View>
@@ -223,7 +224,7 @@ export const s = StyleSheet.create({
   handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.line, marginTop: 8 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 12 },
   close: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#EEF2F8', alignItems: 'center', justifyContent: 'center' },
-  input: { backgroundColor: '#fff', borderWidth: 1.5, borderColor: C.line, borderRadius: R.input, paddingVertical: 11, paddingHorizontal: 12, fontSize: 16, color: C.ink },
+  input: { backgroundColor: '#fff', borderWidth: 1.5, borderColor: C.line, borderRadius: R.input, paddingVertical: 11, paddingHorizontal: 12, fontSize: 19, color: C.ink },
   seg: { flexDirection: 'row', backgroundColor: '#EAF0F8', borderRadius: R.pill, padding: 4, gap: 2 },
   segItem: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: R.pill },
   segOn: { backgroundColor: '#fff', ...shadow(0.1) },

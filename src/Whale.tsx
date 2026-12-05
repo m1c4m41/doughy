@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Whale } from './art';
+import { MrBear } from './art';
 import { removeBill, reserveForWhale, saveBill, useData } from './db';
 import { Bar, Btn, Card, DateField, EmojiBadge, EmojiPicker, ErrorText, Field, Segmented, Sheet, T, parseMoney } from './kit';
 import { billReserved, daysBetween, fmtMoney, pouch, todayStr, upcomingVisits } from './logic';
@@ -49,14 +49,14 @@ export default function WhaleScreen() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 110 }}>
-      <T v="title">The whale 🐋</T>
-      <Card tint="#7FA8E8" style={{ overflow: 'hidden', alignItems: 'center', paddingBottom: 14 }}>
-        <Whale size={290} />
-        <T v="h2" style={{ color: '#fff' }}>The whale swims by</T>
-        <T v="small" style={{ color: '#EAF2FF', textAlign: 'center' }}>
-          It collects shells on each due date for rent, insurance, utilities and subscriptions.
+      <T v="title">Mr. Bear 🐻</T>
+      <Card tint="#F6D9AE" style={{ overflow: 'hidden', alignItems: 'center', paddingBottom: 14 }}>
+        <MrBear size={210} />
+        <T v="h2" style={{ color: '#5A3E2B' }}>Mr. Bear keeps the calendar</T>
+        <T v="small" style={{ color: '#6E4B33', textAlign: 'center' }}>
+          He collects fish on each due date for rent, insurance, utilities and subscriptions.
         </T>
-        {data.bills.length > 0 ? <T v="h2" style={{ color: '#fff' }}>About {fmtMoney(Math.round(monthly))} a month</T> : null}
+        {data.bills.length > 0 ? <T v="h2" style={{ color: '#5A3E2B' }}>About {fmtMoney(Math.round(monthly))} a month</T> : null}
       </Card>
       {sorted.map((b) => {
         const d = daysBetween(today, b.nextDate);
@@ -76,7 +76,7 @@ export default function WhaleScreen() {
               <T v="small" style={{ flex: 1 }}>
                 {fmtMoney(billReserved(data, b.id))} set aside of {fmtMoney(b.amount)}
               </T>
-              <Btn small tone="mint" label="Set aside shells" onPress={() => { setErr(''); setAsideAmt(''); setAside(b.id); }} />
+              <Btn small tone="mint" label="Set aside fish" onPress={() => { setErr(''); setAsideAmt(''); setAside(b.id); }} />
             </View>
           </Card>
         );
@@ -84,7 +84,7 @@ export default function WhaleScreen() {
       <Btn label="+ Add a recurring bill" onPress={() => open('new')} />
       {upcomingVisits(data, today, 31).length > 0 ? <T v="tiny" style={{ textAlign: 'center' }}>{upcomingVisits(data, today, 31).length} visits in the next 31 days</T> : null}
 
-      <Sheet visible={aside !== null} onClose={() => setAside(null)} title="Set aside for the whale">
+      <Sheet visible={aside !== null} onClose={() => setAside(null)} title="Set aside for Mr. Bear">
         {(() => {
           const b = data.bills.find((x) => x.id === aside);
           if (!b) return null;
@@ -92,9 +92,9 @@ export default function WhaleScreen() {
           return (
             <>
               <T v="small">
-                {b.emoji} {b.name}: {fmtMoney(b.amount)} due {b.nextDate}. Set aside: {fmtMoney(billReserved(data, b.id))}. Pouch: {fmtMoney(pouch(data))}. The whale takes from your set-aside first.
+                {b.emoji} {b.name}: {fmtMoney(b.amount)} due {b.nextDate}. Set aside: {fmtMoney(billReserved(data, b.id))}. Pouch: {fmtMoney(pouch(data))}. Mr. Bear takes from your set-aside first.
               </T>
-              <Field label="Shells" value={asideAmt} onChangeText={setAsideAmt} keyboardType="decimal-pad" placeholder={String(need)} />
+              <Field label="Fish" value={asideAmt} onChangeText={setAsideAmt} keyboardType="decimal-pad" placeholder={String(need)} />
               <ErrorText>{err}</ErrorText>
               <Btn label="Set aside" onPress={() => { const r = reserveForWhale(b.id, parseMoney(asideAmt)); if (!r.ok) return setErr(r.error); setAside(null); }} />
               <Btn label="Take back to pouch" tone="soft" onPress={() => { const r = reserveForWhale(b.id, -parseMoney(asideAmt)); if (!r.ok) return setErr(r.error); setAside(null); }} />
@@ -107,7 +107,7 @@ export default function WhaleScreen() {
         <Field label="Name" value={name} onChangeText={setName} placeholder="Rent" maxLength={24} />
         <Field label="Amount per visit ($)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="1200" />
         <View style={{ gap: 5 }}>
-          <T v="small" style={{ fontWeight: '700' }}>How often does the whale come?</T>
+          <T v="small" style={{ fontWeight: '700' }}>How often does Mr. Bear come?</T>
           <Segmented options={FREQ} value={freq} onChange={setFreq} />
         </View>
         <DateField label="Next visit" value={date} onChange={setDate} />
@@ -119,7 +119,7 @@ export default function WhaleScreen() {
             tone="danger"
             label="Delete bill"
             onPress={() =>
-              confirmDestructive('Delete this bill?', 'The whale will stop visiting for it. Past payments stay in your history.', 'Delete', () => {
+              confirmDestructive('Delete this bill?', 'Mr. Bear will stop visiting for it. Past payments stay in your history.', 'Delete', () => {
                 removeBill(edit as string);
                 setEdit(null);
               })

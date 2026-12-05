@@ -45,7 +45,7 @@ export default function Onboarding() {
           <>
             <T v="title" style={{ textAlign: 'center' }}>Welcome to doughy!</T>
             <T v="body" style={{ textAlign: 'center', color: C.inkSoft }}>
-              Meet your otter. Money you save becomes sea shells, and shells build a cozy underwater city. Every dollar is one shell.
+              Meet your otter baker! Your otter is paid in fish, one fish for every dollar, and earns shells as a bonus. Shells buy new recipes and cute cafe themes, and the more you save, the more animal friends stop by for pastries.
             </T>
             <Field label="Name your otter" value={name} onChangeText={setName} maxLength={20} />
             <Btn label="Next" onPress={() => setStep(1)} />
@@ -53,9 +53,9 @@ export default function Onboarding() {
         ) : null}
         {step === 1 ? (
           <>
-            <T v="title" style={{ textAlign: 'center' }}>Shells to start with</T>
+            <T v="title" style={{ textAlign: 'center' }}>Fish to start with</T>
             <T v="body" style={{ textAlign: 'center', color: C.inkSoft }}>How much money do you have to give out right now? You can leave it blank and add paychecks next.</T>
-            <Field label="Starting shells ($)" value={start} onChangeText={setStart} keyboardType="decimal-pad" placeholder="0" />
+            <Field label="Starting fish ($)" value={start} onChangeText={setStart} keyboardType="decimal-pad" placeholder="0" />
             <Field label="Paycheck amount ($)" value={pay} onChangeText={setPay} keyboardType="decimal-pad" placeholder="1500" />
             {pay ? (
               <>

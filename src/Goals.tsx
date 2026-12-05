@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Pearl, Shell } from './art';
+import { Seashell, Fish } from './art';
 import DecorSheet from './Decor';
 import { contributeToGoal, removeGoal, saveGoal, useData } from './db';
 import { Bar, Btn, Card, DateField, EmojiBadge, EmojiPicker, ErrorText, Field, Sheet, T, parseMoney } from './kit';
@@ -50,8 +50,8 @@ export default function Goals() {
     setPut(null);
     setAmt('');
     setErr('');
-    if (r.lost && r.lost.length) notify('Pearls taken back', lostMessage(r.lost));
-    if (r.completed) notify('Goal reached! 🎉', 'The otter earned 10 bonus pearls. Visit the shop to decorate!');
+    if (r.lost && r.lost.length) notify('Shells taken back', lostMessage(r.lost));
+    if (r.completed) notify('Goal reached! 🎉', 'The otter earned 10 bonus shells. Visit the shell shop to learn a new recipe!');
   };
   const pg = data.goals.find((g) => g.id === put);
 
@@ -59,11 +59,11 @@ export default function Goals() {
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 110 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <T v="title" style={{ flex: 1 }}>Save up 🌟</T>
-        <Btn small tone="soft" label={`🛍️ Shop · ${pearlsAvailable(data)} pearls`} onPress={() => setShop(true)} />
+        <Btn small tone="soft" label={`🛍️ Shop · ${pearlsAvailable(data)} shells`} onPress={() => setShop(true)} />
       </View>
       <Card tint="#F1EDFD" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Pearl size={30} />
-        <T v="small" style={{ flex: 1 }}>Every 5 shells you save toward a goal turns into a pearl, with 10 bonus pearls when you finish. Spend pearls on city decorations.</T>
+        <Seashell size={30} />
+        <T v="small" style={{ flex: 1 }}>Every 5 fish you save toward a goal turns into a shell, with 10 bonus shells when you finish. Spend shells on new recipes and cafe themes.</T>
       </Card>
       {data.goals.map((g) => {
         const saved = goalSaved(data, g.id);
@@ -84,7 +84,7 @@ export default function Goals() {
               {p.status !== 'done' && p.status !== 'overdue' ? <T v="small">Save ~{fmtMoney(Math.ceil(p.perMonth))}/mo or ~{fmtMoney(Math.ceil(p.perWeek))}/wk</T> : null}
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Btn small tone="mint" label="Add shells" onPress={() => { setErr(''); setAmt(''); setPut(g.id); }} />
+              <Btn small tone="mint" label="Add fish" onPress={() => { setErr(''); setAmt(''); setPut(g.id); }} />
               <Btn small tone="soft" label="Edit" onPress={() => open(g.id)} />
             </View>
           </Card>
@@ -104,7 +104,7 @@ export default function Goals() {
             tone="danger"
             label="Close goal"
             onPress={() =>
-              confirmDestructive('Close this goal?', 'Its saved shells return to the pouch. Pearls you already earned stay.', 'Close', () => {
+              confirmDestructive('Close this goal?', 'Its saved fish return to the pouch. Shells you already earned stay.', 'Close', () => {
                 removeGoal(edit as string);
                 setEdit(null);
               })
@@ -115,14 +115,14 @@ export default function Goals() {
 
       <Sheet visible={put !== null} onClose={() => setPut(null)} title={pg ? `${pg.emoji} ${pg.name}` : ''}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Shell size={22} />
+          <Fish size={22} />
           <T v="small">Pouch: {fmtMoney(pouch(data))}</T>
         </View>
-        <Field label="Shells to save" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="50" />
+        <Field label="Fish to save" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="50" />
         <ErrorText>{err}</ErrorText>
-        <Btn label="Save these shells" onPress={() => contribute(1)} />
+        <Btn label="Save these fish" onPress={() => contribute(1)} />
         <Btn label="Take back to pouch" tone="soft" onPress={() => contribute(-1)} />
-        <T v="tiny">Taking shells back also takes back the pearls they earned. If you already spent those pearls, your newest friend goes home or decoration breaks, and you buy it again with pearls.</T>
+        <T v="tiny">Taking fish back also takes back the shells they earned. If you already spent those shells, your newest recipe or theme is lost and you learn it again with shells.</T>
       </Sheet>
       <DecorSheet visible={shop} onClose={() => setShop(false)} />
     </ScrollView>

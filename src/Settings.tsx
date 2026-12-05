@@ -58,7 +58,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       <T v="h2">Your otter</T>
       <Field label="Name" value={name} onChangeText={setName} maxLength={20} />
       <T v="h2">Paycheck (estimate)</T>
-      <T v="tiny">Only a guess for planning. Shells come from real deposits from your bank, or cash you add on the home screen.</T>
+      <T v="tiny">Only a guess for planning. Fish come from real deposits from your bank, or cash you add on the home screen.</T>
       <Field label="Amount per payday ($), blank for none" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
       <Segmented options={FREQ} value={freq} onChange={setFreq} />
       <DateField label="Next payday" value={date} onChange={setDate} />
@@ -78,7 +78,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
           tone="danger"
           label="Delete all data"
           onPress={() =>
-            confirmDestructive('Delete all data?', 'This removes everything from this device: shells, envelopes, bills, goals, decorations, transactions, and bank links.', 'Delete', async () => {
+            confirmDestructive('Delete all data?', 'This removes everything from this device: fish, envelopes, bills, goals, recipes, transactions, and bank links.', 'Delete', async () => {
               await wipeAll();
               clearPlaid();
               onClose();

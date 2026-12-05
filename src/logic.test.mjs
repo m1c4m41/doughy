@@ -366,3 +366,18 @@ test('learnedCategory copies what past transactions from the same shop were file
   assert.equal(L.learnedCategory(past, 'COFFEE HUT #44 SEATTLE', -6), 'Dining');
   assert.equal(L.learnedCategory(past, 'Brand New Shop', -6), undefined);
 });
+
+test('bakery: customers grow with savings, recipes and themes are owned once', () => {
+  assert.equal(L.customerCount(0), 0);
+  assert.equal(L.customerCount(25), 1);
+  assert.equal(L.customerCount(499), 4);
+  assert.equal(L.customerCount(100000), 8);
+  const d = { ...base(), ownedDecor: ['r-croissant', 'r-croissant', 't-pink'], ledger: [{ id: 'i', date: '2026-01-01', kind: 'income', amount: 300 }] };
+  assert.deepEqual(L.ownedRecipes(d), ['r-loaf', 'r-croissant']);
+  assert.deepEqual(L.ownedThemes(d), ['t-classic', 't-pink']);
+  assert.equal(L.savedTotal(d), 300);
+  assert.equal(L.customerCount(L.savedTotal(d)), 4);
+  const bought = L.buyDecor({ ...d, bonusPearls: 50 }, 'r-cake', 14);
+  assert.equal(bought.ok, true);
+  assert.equal(bought.data.placed.length, 0, 'recipes never stand in the city');
+});

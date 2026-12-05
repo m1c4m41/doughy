@@ -33,7 +33,7 @@ async function shareOrDownload(json: string, name: string): Promise<string> {
 /** What is in the app right now, so you can see a backup or restore holds everything. */
 function contents() {
   const d = getData();
-  return `${d.txns.length} transactions, ${d.envelopes.length} envelopes (${d.ledger.filter((l) => l.kind === 'envelope').length} shell hand-outs), ${d.bills.length} whale bills, ${d.goals.length} savings goals, and your city (${d.ownedDecor.length} items)`;
+  return `${d.txns.length} transactions, ${d.envelopes.length} envelopes (${d.ledger.filter((l) => l.kind === 'envelope').length} fish hand-outs), ${d.bills.length} Mr. Bear bills, ${d.goals.length} savings goals, and your bakery (${d.ownedDecor.length} recipes and themes)`;
 }
 
 export default function Backup({ onChanged }: { onChanged: () => void }) {

@@ -78,7 +78,8 @@ export const MAX_PLACED = 6;
 /** Where decorations may stand: along the sand. */
 export const SAND = { minX: 24, maxX: 336, minY: 458, maxY: 488 };
 /** Sea friends (ids start with f-) swim around the whole city; you can own as many as you like. */
-export const isFriend = (id: string) => id.startsWith('f-');
+/** Old sea friends, and the new recipes and themes, are owned once and never stand in the city. */
+export const isFriend = (id: string) => id.startsWith('f-') || id.startsWith('r-') || id.startsWith('t-');
 export type Placed = { uid: string; id: string; x: number; y: number };
 
 export type AppData = {
@@ -97,8 +98,10 @@ export type AppData = {
   bonusPearls: number; // goal-completion bonuses
   pearlsSpent: number;
   thriftPearls: Record<string, number>; // pearls earned per month (YYYY-MM) for spending under 30% of income
-  ownedDecor: string[]; // every decoration and friend bought (repeats allowed)
-  placed: Placed[]; // decorations standing in the city
+  ownedDecor: string[]; // recipes (r-...) and cafe themes (t-...) learned
+  placed: Placed[]; // old city decorations (no longer used)
+  theme: string; // the cafe theme in use
+  bakery: boolean; // the old underwater purchases were refunded
   accounts: Record<string, BankAccount>; // bank accounts seen by the sync
   categoryLinks: Record<string, string>; // bank category name -> the envelope its spending comes out of
   merchantRules: Record<string, string>; // shop name (as in the bank text) -> the category you chose for it

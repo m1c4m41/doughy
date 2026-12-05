@@ -1,22 +1,22 @@
 import { Platform } from 'react-native';
 
-// Soft pastel underwater palette.
+// Warm, cozy bakery palette: cream, cocoa, butter and strawberry pink.
 export const C = {
   // water
-  waterTop: '#D5F1F5',
-  waterMid: '#C3DDF4',
-  waterDeep: '#CFC8F2',
+  waterTop: '#FBE9CF',
+  waterMid: '#F6DDB9',
+  waterDeep: '#EFCFA3',
   sand: '#FBE8D1',
   sandDark: '#F3D5B1',
   // surfaces
-  bg: '#EAF6F8',
+  bg: '#FBF3E6',
   card: '#FFFFFF',
-  cardSoft: '#F7FBFD',
-  line: '#E3EBF2',
+  cardSoft: '#FFF9F0',
+  line: '#EFDFC8',
   // text
-  ink: '#46466A',
-  inkSoft: '#7B7B9D',
-  inkFaint: '#A9A9C4',
+  ink: '#5A3E2B',
+  inkSoft: '#8C6A52',
+  inkFaint: '#BDA48E',
   // accents
   coral: '#FFB3C6',
   coralDeep: '#F58BA8',
@@ -24,17 +24,17 @@ export const C = {
   butter: '#FFEFA8',
   mint: '#BDE8CF',
   mintDeep: '#7FCBA4',
-  sky: '#B9D6F2',
-  skyDeep: '#7FB1E3',
-  lilac: '#D5CBF5',
-  lilacDeep: '#A596DD',
-  danger: '#E8708F',
+  sky: '#CFE3EF',
+  skyDeep: '#7FA9C9',
+  lilac: '#F6DCC0',
+  lilacDeep: '#B9743E',
+  danger: '#D9627F',
 };
 
 export const ENVELOPE_COLORS = [C.mint, C.peach, C.coral, C.butter, C.lilac, C.sky, '#C6EEF2', '#F6C6E3'];
 
 export const FONT = Platform.select({
-  web: 'ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, -apple-system, sans-serif',
+  web: '"Gaegu", "Comic Sans MS", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif',
   default: undefined,
 }) as string | undefined;
 

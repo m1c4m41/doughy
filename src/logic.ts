@@ -1,4 +1,4 @@
-// Pure money rules for the otter city. No React, no storage: easy to test.
+// Pure money rules for the otter's bakery. No React, no storage: easy to test.
 import type { AppData, Bill, Envelope, Frequency, Goal, Placed, Txn } from './types';
 import { MAX_PLACED, SAND, isFriend } from './types.ts';
 
@@ -287,13 +287,13 @@ export type Result = { ok: true; data: AppData; extra?: Record<string, unknown> 
 
 const newId = (prefix: string, data: AppData) => `${prefix}${Date.now().toString(36)}${data.ledger.length}${Math.floor(Math.random() * 1e4).toString(36)}`;
 
-/** amount > 0 hands shells from the pouch to the envelope; amount < 0 takes unspent shells back. */
+/** amount > 0 hands fish from the pouch to the envelope; amount < 0 takes unspent shells back. */
 export function allocate(data: AppData, envId: string, amount: number, today: string): Result {
   const env = data.envelopes.find((e) => e.id === envId);
   if (!env) return { ok: false, error: 'That envelope is gone.' };
   amount = round2(amount);
   if (!(Math.abs(amount) > EPS)) return { ok: false, error: 'Enter an amount.' };
-  if (amount > 0 && amount > pouch(data) + EPS) return { ok: false, error: 'Not enough shells in the pouch.' };
+  if (amount > 0 && amount > pouch(data) + EPS) return { ok: false, error: 'Not enough fish in the pouch.' };
   if (amount < 0 && -amount > Math.max(0, envelopeBalance(data, env)) + EPS) {
     return { ok: false, error: "That's more than is left in this envelope." };
   }
@@ -307,7 +307,7 @@ export function contribute(data: AppData, goalId: string, amount: number, today:
   if (!goal) return { ok: false, error: 'That goal is gone.' };
   amount = round2(amount);
   if (!(Math.abs(amount) > EPS)) return { ok: false, error: 'Enter an amount.' };
-  if (amount > pouch(data) + EPS) return { ok: false, error: 'Not enough shells in the pouch.' };
+  if (amount > pouch(data) + EPS) return { ok: false, error: 'Not enough fish in the pouch.' };
   if (amount < 0 && -amount > goalSaved(data, goalId) + EPS) return { ok: false, error: "That's more than is saved in this goal." };
   const entry = { id: newId('goal', data), date: today, kind: 'goal' as const, ref: goalId, amount: -amount, note: goal.name };
   // taking shells back also takes back the pearls they earned, so saving and unsaving can't farm pearls
@@ -325,13 +325,13 @@ export function contribute(data: AppData, goalId: string, amount: number, today:
   return { ok: true, data: next, extra: { completed } };
 }
 
-/** amount > 0 sets shells aside from the pouch for a bill; amount < 0 takes unused ones back. */
+/** amount > 0 sets fish aside from the pouch for a bill; amount < 0 takes unused ones back. */
 export function reserveForBill(data: AppData, billId: string, amount: number, today: string): Result {
   const bill = data.bills.find((b) => b.id === billId);
   if (!bill) return { ok: false, error: 'That bill is gone.' };
   amount = round2(amount);
   if (!(Math.abs(amount) > EPS)) return { ok: false, error: 'Enter an amount.' };
-  if (amount > 0 && amount > pouch(data) + EPS) return { ok: false, error: 'Not enough shells in the pouch.' };
+  if (amount > 0 && amount > pouch(data) + EPS) return { ok: false, error: 'Not enough fish in the pouch.' };
   if (amount < 0 && -amount > billReserved(data, billId) + EPS) return { ok: false, error: "That's more than is set aside." };
   const entry = { id: newId('rsv', data), date: today, kind: 'reserve' as const, ref: billId, amount: -amount, note: bill.name };
   return { ok: true, data: { ...data, ledger: [...data.ledger, entry] } };
@@ -447,6 +447,25 @@ export function setPouch(data: AppData, target: number, today: string): Result {
 
 // ---------- decorations ----------
 
+// ---------- the bakery: recipes, themes and customers ----------
+
+/** Recipes everyone starts with. */
+export const FREE_RECIPE_IDS = ['r-loaf'];
+export const CLASSIC_THEME = 't-classic';
+/** Everything you could sell: the free recipes plus the ones you learned (each only once). */
+export const ownedRecipes = (data: AppData): string[] => [...FREE_RECIPE_IDS, ...data.ownedDecor.filter((x, i, a) => x.startsWith('r-') && a.indexOf(x) === i && !FREE_RECIPE_IDS.includes(x))];
+export const ownedThemes = (data: AppData): string[] => [CLASSIC_THEME, ...data.ownedDecor.filter((x, i, a) => x.startsWith('t-') && a.indexOf(x) === i && x !== CLASSIC_THEME)];
+/** All the money you have tucked away: pouch, envelopes, goals and whale set-asides. */
+export function savedTotal(data: AppData): number {
+  const env = data.envelopes.reduce((s, e) => s + envelopeBalance(data, e), 0);
+  const goals = data.goals.reduce((s, g) => s + goalSaved(data, g.id), 0);
+  const bills = data.bills.reduce((s, b) => s + billReserved(data, b.id), 0);
+  return round2(Math.max(0, pouch(data)) + Math.max(0, env) + goals + bills);
+}
+/** The more you have saved, the more animal friends come in to buy pastries. */
+export const CUSTOMER_STEPS = [25, 75, 150, 300, 500, 800, 1200, 2000];
+export const customerCount = (saved: number) => CUSTOMER_STEPS.filter((t) => saved >= t).length;
+
 export const ownedCount = (data: AppData, id: string) => data.ownedDecor.filter((x) => x === id).length;
 export const bagCount = (data: AppData, id: string) => ownedCount(data, id) - data.placed.filter((p) => p.id === id).length;
 export const clampSpot = (x: number, y: number) => ({
@@ -456,7 +475,7 @@ export const clampSpot = (x: number, y: number) => ({
 
 /** Every purchase is a new copy; you can own as many of the same thing as you like. Stand-up decorations are placed right away while there is room. */
 export function buyDecor(data: AppData, decorId: string, cost: number): Result {
-  if (pearlsAvailable(data) < cost) return { ok: false, error: `Needs ${cost} pearls.` };
+  if (pearlsAvailable(data) < cost) return { ok: false, error: `Needs ${cost} shells.` };
   let next: AppData = { ...data, ownedDecor: [...data.ownedDecor, decorId], pearlsSpent: data.pearlsSpent + cost };
   if (!isFriend(decorId) && next.placed.length < MAX_PLACED) {
     const x = [60, 120, 180, 240, 300].find((c) => next.placed.every((p) => Math.abs(p.x - c) > 36)) ?? 180;

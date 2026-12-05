@@ -1,7 +1,7 @@
 // "The otter comes home from work" and "the whale collects" moments.
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
-import { Otter, Pearl, Shell, Whale } from './art';
+import { Otter, Seashell, Fish, MrBear } from './art';
 import { Btn, T } from './kit';
 import { fmtMoney } from './logic';
 import type { DueResult } from './logic';
@@ -40,7 +40,7 @@ export default function Celebrate({ moment, onNext }: { moment: Moment; onNext: 
       <View style={{ width: '100%', maxWidth: 380, backgroundColor: moment.kind === 'whale' ? '#E8F3FC' : '#FFF9E3', borderRadius: 30, padding: 22, alignItems: 'center', gap: 10, overflow: 'hidden' }}>
         <Animated.View style={{ transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [fromX, 0] }) }] }}>
           {moment.kind === 'whale' ? (
-            <Whale size={300} />
+            <MrBear size={230} />
           ) : (
             <Otter size={210} bag />
           )}
@@ -49,25 +49,25 @@ export default function Celebrate({ moment, onNext }: { moment: Moment; onNext: 
           <>
             <T v="title" style={{ textAlign: 'center' }}>A thrifty month! 🌟</T>
             <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pop }}>
-              <Pearl size={32} />
-              <T v="big">+{moment.pearls} pearls</T>
+              <Seashell size={32} />
+              <T v="big">+{moment.pearls} shells</T>
             </Animated.View>
             <T v="small" style={{ textAlign: 'center' }}>
-              So far in {new Date(`${moment.month}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long' })} you've spent {fmtMoney(moment.spent)} of {fmtMoney(moment.income)} earned, under 30%. Stay under to keep these pearls. Bills aren't counted.
+              So far in {new Date(`${moment.month}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long' })} you've spent {fmtMoney(moment.spent)} of {fmtMoney(moment.income)} earned, under 30%. Stay under to keep these shells. Bills aren't counted.
             </T>
           </>
         ) : moment.kind === 'work' ? (
           <>
             <T v="title" style={{ textAlign: 'center' }}>{moment.name} is home from work!</T>
             <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>
-              <Shell size={34} />
+              <Fish size={34} />
               <T v="big">+{fmtMoney(moment.total)}</T>
             </Animated.View>
-            <T v="small" style={{ textAlign: 'center' }}>{moment.count > 1 ? `${moment.count} paydays` : 'Payday'} found shells on the sea floor.</T>
+            <T v="small" style={{ textAlign: 'center' }}>{moment.count > 1 ? `${moment.count} paydays` : 'Payday'} brought fish into the bakery.</T>
           </>
         ) : (
           <>
-            <T v="title" style={{ textAlign: 'center' }}>The whale stopped by 🐋</T>
+            <T v="title" style={{ textAlign: 'center' }}>Mr. Bear stopped by 🐻</T>
             <View style={{ width: '100%', gap: 6 }}>
               {moment.visits.map((v, i) => (
                 <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -78,8 +78,8 @@ export default function Celebrate({ moment, onNext }: { moment: Moment; onNext: 
                 </View>
               ))}
             </View>
-            {moment.visits.some((v) => v.pearls > 0) ? <T v="small" style={{ fontWeight: '700' }}>+{moment.visits.reduce((s, v) => s + v.pearls, 0)} pearls for bills you had set aside in full!</T> : null}
-            <T v="small" style={{ color: C.inkSoft }}>Collected {fmtMoney(total)} in shells for your bills.</T>
+            {moment.visits.some((v) => v.pearls > 0) ? <T v="small" style={{ fontWeight: '700' }}>+{moment.visits.reduce((s, v) => s + v.pearls, 0)} shells for bills you had set aside in full!</T> : null}
+            <T v="small" style={{ color: C.inkSoft }}>Collected {fmtMoney(total)} in fish for your bills.</T>
           </>
         )}
         <Btn label="Thanks!" onPress={onNext} style={{ alignSelf: 'stretch' }} />

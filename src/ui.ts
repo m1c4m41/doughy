@@ -23,8 +23,8 @@ export function confirmDestructive(
   }
 }
 
-export const lostMessage = (lost: { name: string; friend: boolean }[]) =>
-  lost.map((x) => (x.friend ? `Your ${x.name} swam home.` : `Your ${x.name} broke.`)).join(' ') + ' Taking those shells back took the pearls that paid for them. Buy them again or invite them back with pearls.';
+export const lostMessage = (lost: { name: string; theme: boolean }[]) =>
+  lost.map((x) => (x.theme ? `The ${x.name} theme was packed away.` : `The ${x.name} recipe slipped out of the cookbook.`)).join(' ') + ' Taking those fish back took the shells that paid for them. Learn them again with shells.';
 
 // Small banners that slide in at the top, like "you just spent $12 on Dining!"
 export type Toast = { id: number; text: string };

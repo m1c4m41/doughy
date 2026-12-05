@@ -20,9 +20,9 @@ import { C } from './src/theme';
 
 type Tab = 'home' | 'envelopes' | 'whale' | 'goals' | 'notebook';
 const TABS: { id: Tab; icon: string; label: string }[] = [
-  { id: 'home', icon: '🏝️', label: 'City' },
+  { id: 'home', icon: '🥐', label: 'Bakery' },
   { id: 'envelopes', icon: '🫙', label: 'Envelopes' },
-  { id: 'whale', icon: '🐋', label: 'Whale' },
+  { id: 'whale', icon: '🐻', label: 'Mr. Bear' },
   { id: 'goals', icon: '🌟', label: 'Save up' },
   { id: 'notebook', icon: '📒', label: 'Notebook' },
 ];
@@ -46,7 +46,7 @@ export default function App() {
     if (m.length) setQueue((q) => [...q, ...m]);
   }, []);
 
-  // Paydays and whale visits are applied when you unlock, and when you come back on a new day.
+  // Paydays and Mr. Bear's visits are applied when you unlock, and when you come back on a new day.
   useEffect(() => {
     if (unlocked && data.onboarded) runDue();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -113,7 +113,7 @@ export default function App() {
         <View style={{ position: 'absolute', left: 12, right: 12, top: 12, zIndex: 300, gap: 8, maxWidth: 536, alignSelf: 'center' }} pointerEvents="box-none">
           {toasts.map((t) => (
             <Pressable key={t.id} onPress={() => dismissToast(t.id)} style={{ backgroundColor: '#fff', borderRadius: 18, padding: 14, flexDirection: 'row', gap: 10, alignItems: 'center', borderWidth: 2, borderColor: C.lilacDeep, boxShadow: '0px 6px 18px rgba(80,70,140,0.25)' } as object}>
-              <T v="body" style={{ fontSize: 22 }}>🐚</T>
+              <T v="body" style={{ fontSize: 22 }}>🥐</T>
               <T v="small" style={{ flex: 1, color: C.ink }}>{t.text}</T>
             </Pressable>
           ))}
